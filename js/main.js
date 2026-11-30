@@ -2,6 +2,7 @@
 import * as G from './game.js';
 import { render, modal, pop, toast, arm, invalidate, setExport, esc, HOW_TO } from './ui.js';
 import { initScene, drawScene, clickFx, W, H } from './scene.js';
+import { FISH } from './data.js';
 import { initBoss, toggleBoss, bossShown, setTabLook } from './boss.js';
 
 let store;
@@ -71,11 +72,16 @@ document.addEventListener('click', e => {
   if (el.tagName === 'LABEL') e.preventDefault();
   switch (a) {
     case 'click': {
-      const g = G.click();
-      pop(e.clientX, e.clientY, '+' + G.fmt(g));
-      clickFx(e, wrap); wrap.classList.add('hit'); setTimeout(() => wrap.classList.remove('hit'), 70);
+      const r = G.click();
+      if (r.busy) { pop(e.clientX, e.clientY, 'Off at the fishmonger…', 'warn'); break; }
+      if (r.full) { pop(e.clientX, e.clientY, 'Basket full! Go and sell', 'warn'); break; }
+      const i = FISH.indexOf(r.best), cls = r.best.legend ? 'legend' : i >= 8 ? 'epic' : i >= 4 ? 'rare' : '';
+      pop(e.clientX, e.clientY, (r.n > 1 ? r.n + ' fish! ' : '') + r.best.name, cls);
+      clickFx(r.best.col); wrap.classList.add('hit'); setTimeout(() => wrap.classList.remove('hit'), 70);
+      while (G.newFish.length) { const f = G.newFish.shift(); toast(`🐟 <b>New fish: ${esc(f.name)}</b> · worth ${G.fmt(f.v)} coins each`); }
       break;
     }
+    case 'sell': G.goSell(); break;
     case 'fish': {
       const r = G.clickNote();
       if (r) { toast(`✨ <b>${esc(r.text)}</b>`); pop(e.clientX, e.clientY, r.e.name + '!'); }
@@ -111,4 +117,4 @@ document.addEventListener('click', e => {
 
 // keyboard: space or enter on the scene also clicks
 wrap.tabIndex = 0;
-wrap.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); G.click(); } });
+wrap.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); const r = G.click(); if (r.full) G.goSell(); } });

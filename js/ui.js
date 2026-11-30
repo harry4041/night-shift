@@ -2,7 +2,7 @@
 // changes; numbers and button states update in place every frame through
 // bindings, so nothing gets replaced under the mouse.
 import * as G from './game.js';
-import { BUILDINGS, UPGRADES, PERKS, ACHIEVEMENTS } from './data.js';
+import { BUILDINGS, UPGRADES, PERKS, ACHIEVEMENTS, FISH } from './data.js';
 
 const fmt = G.fmt;
 export const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -47,7 +47,7 @@ function header() {
   panel('daybar', 'd', () => `<div class="track"><i class="mark"${CL(() => G.isNight(), 'moon')}></i></div><div class="lbl board">${V(() => `Day ${G.S.st.days + 1} · ${G.clockText()} · ${G.isNight() ? 'quiet night' : 'busy day'} ×${G.isNight() ? M.night : M.day}`)}</div>`);
   const mk = document.querySelector('#daybar .mark');
   if (mk) mk.style.left = (G.hour() / 24 * 100).toFixed(2) + '%';
-  panel('rhud', 'r', () => `<div class="board">${V(() => fmt(G.clickValue(M)))} <b>per cast</b><br>${V(() => G.S.fw.pts ? fmt(G.S.fw.pts) + ' heritage' : G.isNight() ? 'the village sleeps' : 'the village is busy')}</div>`);
+  panel('rhud', 'r', () => `<div class="board">${V(() => fmt(G.clickValue(M)))} <b>per cast</b><br>${V(() => (M.hooks > 1 ? M.hooks + ' fish a cast · ' : '') + G.fishPool(M).length + ' kinds biting')}</div>`);
 }
 
 function nextThing() {
@@ -63,10 +63,19 @@ function nextThing() {
   return c > 0 ? `Next: ${best.name} in ${G.fmtTime((best.cost - S.c) / c)}` : `Next: ${best.name} (${fmt(best.cost)})`;
 }
 
+function tripText() {
+  const T = G.S.trip;
+  if (!T) return G.S.bag.n ? 'Sell at the fishmonger' : 'Catch some fish first';
+  if (T.phase === 'go') return `Walking to the fishmonger… ${Math.ceil(T.t)}s`;
+  if (T.phase === 'sell') return `Sold for ${fmt(T.sold)}!`;
+  return `Walking home… ${Math.ceil(T.t)}s`;
+}
 function bank() {
   panel('bank', 'b', () => `<div class="board"><div class="credits">${V(() => fmt(G.S.c))} <small>coins</small></div>
     <div class="cps">${V(() => fmt(G.cps(M)) + ' per second')} <span class="mult"${CL(() => M.time * M.buff < 1, 'low')}>${V(() => { const x = M.time * M.buff; return x === 1 ? '' : '×' + +x.toFixed(2); })}</span></div>
-    <div class="next">${V(nextThing)}</div></div>`);
+    <div class="next">${V(nextThing)}</div>
+    <div class="basket">🧺 <span${CL(() => G.S.bag.n >= M.cap, 'full')}>${V(() => `${fmt(G.S.bag.n)} / ${fmt(M.cap)} fish`)}</span> ${V(() => G.S.bag.n ? '· worth ' + fmt(G.S.bag.v) : '')}</div>
+    <div class="sellwrap"${CL(() => G.S.bag.n >= M.cap && !G.S.trip, 'pulse')}><button class="sell" data-a="sell"${EN(() => !G.S.trip && G.S.bag.n > 0)}>${V(tripText)}</button></div></div>`);
   panel('buffs', G.S.buffs.map(b => b.id).join(','), () => G.S.buffs.map(b => {
     const name = { over: 'Overclock ×5', admin: 'Admin rights: clicks ×100', sale: 'Sale: 40% off' }[b.id];
     return `<span class="chip">${name} ${V(() => { const x = G.S.buffs.find(y => y.id === b.id); return x ? Math.ceil(x.t) + 's' : ''; })}</span>`;
@@ -74,8 +83,8 @@ function bank() {
 }
 
 // ---------------------------------------------------------------- upgrades
-const UP_ICON = { click: '🪝', all: '🏡', time: '🏮', note: '✨', misc: '⭐' };
-const upIcon = u => (BUILDINGS.find(b => b.id === u.kind) || {}).icon || UP_ICON[u.kind] || '⭐';
+const UP_ICON = { click: '🎣', all: '🏡', time: '🏮', note: '✨', misc: '⭐' };
+const upIcon = u => u.icon || (BUILDINGS.find(b => b.id === u.kind) || {}).icon || UP_ICON[u.kind] || '⭐';
 function upgrades() {
   const S = G.S;
   const vis = UPGRADES.filter(G.upgradeVisible).sort((a, b) => a.cost - b.cost);
@@ -121,7 +130,7 @@ function shop() {
 // ---------------------------------------------------------------- tabs
 export const seen = { chat: 0 };
 function tabList(S) {
-  const t = [['chat', 'Gossip'], ['stats', 'Stats'], ['ach', 'Achievements']];
+  const t = [['chat', 'Gossip'], ['fish', 'Fish log'], ['stats', 'Stats'], ['ach', 'Achievements']];
   if (G.rebootGain() >= 1 || S.fw.reboots > 0) t.push(['reboot', 'New village']);
   t.push(['opt', 'Options']);
   return t;
@@ -132,7 +141,7 @@ function tabs() {
   if (S.opt.tab === 'chat') seen.chat = S.chat.length ? S.chat[0].text : 0;
   panel('tabs', list.map(t => t[0]).join(','), () => list.map(([id, l]) =>
     `<button data-a="tab" data-v="${id}"${CL(() => G.S.opt.tab === id, 'on')}>${l}${id === 'chat' ? `<span class="dot">${V(() => G.S.chat.length && G.S.chat[0].text !== seen.chat ? ' •' : '')}</span>` : ''}${id === 'reboot' ? `<span class="dot">${V(() => G.rebootGain() >= 1 ? ' +' + fmt(G.rebootGain()) : '')}</span>` : ''}</button>`).join(''));
-  ({ chat: tabChat, stats: tabStats, ach: tabAch, reboot: tabReboot, opt: tabOpt })[S.opt.tab](S);
+  ({ chat: tabChat, fish: tabFish, stats: tabStats, ach: tabAch, reboot: tabReboot, opt: tabOpt })[S.opt.tab](S);
 }
 
 const COLOURS = ['#c0703c', '#4f8cc9', '#8c6bc8', '#3e9a6e', '#c24f6b', '#b8962e', '#5a6b8c'];
@@ -151,6 +160,21 @@ function tabChat(S) {
   });
 }
 
+function tabFish(S) {
+  const seen = FISH.filter(f => S.caught[f.id]).length;
+  panel('tab', 'fish|' + FISH.map(f => S.caught[f.id] ? 1 : 0).join('') + (M ? M.tier : 0), () => {
+    let h = `<h3>Fish log <span class="r">${seen} / ${FISH.length} kinds caught</span></h3>
+      <p class="note2">Better bait (in Upgrades) lets rarer fish bite; Patience makes them bite more often. Values are before your fish value upgrades.</p><div class="fishlog">`;
+    for (const f of FISH) {
+      const got = S.caught[f.id] | 0, biting = M && f.tier <= M.tier;
+      h += `<div class="fl ${got ? '' : 'un'} ${f.legend ? 'leg' : ''}"><span class="dot" style="background:${got ? f.col : 'transparent'}"></span>
+        <div><b>${got ? esc(f.name) : '???'}</b><small>${got ? fmt(f.v) + ' coins each' : biting ? 'biting now, keep fishing' : 'needs better bait'}</small></div>
+        <span class="v">${got ? V(() => '×' + fmt(G.S.caught[f.id] | 0)) : ''}</span></div>`;
+    }
+    return h + '</div>';
+  });
+}
+
 function tabStats(S) {
   panel('tab', 'stats', () => {
     const st = (k, f) => `<span class="k">${k}</span><span class="v">${V(f)}</span>`;
@@ -161,7 +185,9 @@ function tabStats(S) {
       ${st('Buildings owned', () => BUILDINGS.reduce((a, b) => a + G.S.b[b.id], 0))}
       ${st('Upgrades bought', () => Object.keys(G.S.u).length + ' / ' + UPGRADES.length)}
       ${st('Casts (this village)', () => G.S.st.clicks)}
-      ${st('Coins from casting', () => fmt(G.S.st.clickEarned))}
+      ${st('Fish caught (this village)', () => fmt(G.S.st.fish) + ' (' + fmt(G.S.st.fishAll) + ' ever)')}
+      ${st('Trips to the fishmonger', () => fmt(G.S.st.trips) + ' (' + fmt(G.S.st.tripsAll) + ' ever)')}
+      ${st('Coins from selling your fish', () => fmt(G.S.st.clickEarned))}
       ${st('Golden fish caught', () => G.S.st.notes + ' (' + G.S.st.notesAll + ' ever)')}
       ${st('Days lived', () => G.S.st.days + ' (' + G.S.st.daysAll + ' ever)')}
       ${st('Time in this village', () => G.fmtTime(G.S.st.time))}
@@ -247,9 +273,9 @@ export function modal(html) {
   el.innerHTML = `<div class="box">${html}<div class="row" style="margin-top:12px;justify-content:flex-end"><button data-a="closeModal">OK</button></div></div>`;
   el.hidden = false;
 }
-export function pop(x, y, text) {
+export function pop(x, y, text, cls = '') {
   const s = document.createElement('span');
-  s.className = 'pop'; s.textContent = text;
+  s.className = 'pop ' + cls; s.textContent = text;
   s.style.left = (x - 12 + Math.random() * 24) + 'px'; s.style.top = (y - 20) + 'px';
   document.body.appendChild(s);
   setTimeout(() => s.remove(), 900);
@@ -266,8 +292,10 @@ export function toast(html) {
 export const HOW_TO = `<h2>Welcome to Lantern Lake</h2>
 <p class="note2">You have taken over the old fishing hut on a quiet mountain lake. Grow it into the cosiest village in the valley.</p>
 <ul>
-<li><b>Click the lake</b> to cast your line and sell what you catch for coins.</li>
-<li><b>Buy buildings</b> on the right: fishing rods, rowboats, a jetty, a bakery, an inn and more. Each one earns coins every second, even while you're away, and appears in the village. They cost more each time.</li>
+<li><b>Click the lake</b> to catch fish. They go in your basket, which only holds so many.</li>
+<li>When it's full, press <b>Sell</b> (or click the fishmonger's stall): you walk over, sell your catch for coins and walk back.</li>
+<li>Upgrades give you a <b>bigger basket</b>, <b>better bait</b> for rarer fish, <b>nets</b> to catch more at once, <b>boots</b> to walk faster and <b>better prices</b>. The <b>Fish log</b> shows every kind you've caught.</li>
+<li><b>Buy buildings</b> on the right: fishing friends, rowboats, a jetty, a bakery, an inn and more. They earn coins every second on their own, even while you're away, and appear in the village.</li>
 <li><b>Buy upgrades</b> (top right) whenever you can: most of them make something ×2.</li>
 <li>Now and then a <b>golden fish</b> jumps out of the water. Click it quickly for a bonus.</li>
 <li><b>Days</b> are busy (×1.2) and <b>nights</b> are quiet (×0.8). Lanterns and a night market fix that.</li>

@@ -1,7 +1,7 @@
 // State and rules. No DOM here, so tools/sim.mjs can run it in Node.
 import {
   BUILDINGS, COST_GROWTH, UPGRADES, NOTE_EFFECTS, NOTE_PASSWORDS, DAY_LEN, START_HOUR,
-  PERKS, COMPANIES, ACHIEVEMENTS, CHAT, PEOPLE,
+  PERKS, COMPANIES, ACHIEVEMENTS, CHAT, PEOPLE, FISH, BASKET_START, WALK_TIME,
 } from './data.js';
 
 export const SAVE_KEY = 'lantern-lake-save-1';
@@ -36,16 +36,17 @@ export function fresh(carry) {
     c: 0,
     b: Object.fromEntries(BUILDINGS.map(b => [b.id, 0])),
     u: {}, buffs: [], note: null, noteT: 75,
+    bag: { n: 0, v: 0 }, trip: null, caught: {}, lastCatch: null,
     clock: 0,
-    st: { earned: 0, clicks: 0, clickEarned: 0, notes: 0, days: 0, cpsBest: 0, time: 0, clicksAll: 0, notesAll: 0, daysAll: 0, earnedAll: 0 },
+    st: { earned: 0, clicks: 0, clickEarned: 0, notes: 0, days: 0, cpsBest: 0, time: 0, clicksAll: 0, notesAll: 0, daysAll: 0, earnedAll: 0, fish: 0, fishAll: 0, trips: 0, tripsAll: 0, bestFish: 0 },
     ach: {},
     chat: [], chatSeen: {}, chatT: 8,
     fw: { pts: 0, total: 0, reboots: 0, perk: {} },
     opt: { buy: 1, tab: 'chat', title: false, showAllUp: false },
   };
   if (carry) {
-    x.fw = carry.fw; x.ach = carry.ach; x.opt = carry.opt;
-    for (const k of ['clicksAll', 'notesAll', 'daysAll', 'earnedAll']) x.st[k] = carry.st[k];
+    x.fw = carry.fw; x.ach = carry.ach; x.opt = carry.opt; x.caught = carry.caught || {};
+    for (const k of ['clicksAll', 'notesAll', 'daysAll', 'earnedAll', 'fishAll', 'tripsAll', 'bestFish']) x.st[k] = carry.st[k] || 0;
   }
   const pk = x.fw.perk;
   if (pk.quick) { x.b.rod = 10; x.b.boat = 5; }
@@ -68,6 +69,7 @@ export function mods() {
     click: 1, clickPct: 0, all: 1, day: 1.2, night: 0.8,
     noteFreq: 1, noteLife: 1, noteDur: 1, costMult: 1, rodSyn: 0,
     offline: 0.5, offlineCap: 28800, buff: 1, clickBuff: 1,
+    hooks: 1, cap: BASKET_START, tier: 0, luck: 1, fishVal: 1, walk: 1, autoSell: false,
   };
   for (const u of UPGRADES) if (S.u[u.id]) u.fx(m);
   for (const p of PERKS) { const l = S.fw.perk[p.id] | 0; if (l && p.fx) p.fx(m, l); }
@@ -75,7 +77,7 @@ export function mods() {
   m.all *= 1 + 0.02 * S.fw.pts;
   for (const b of S.buffs) {
     if (b.id === 'over') m.buff *= 5;
-    if (b.id === 'admin') m.clickBuff *= 100;
+    if (b.id === 'admin') m.clickBuff *= 10;
     if (b.id === 'sale') m.costMult *= 0.6;
   }
   m.time = isNight() ? m.night : m.day;
@@ -94,7 +96,18 @@ export function buildingCps(id, m) {
 }
 export function baseCps(m) { return BUILDINGS.reduce((a, b) => a + buildingCps(b.id, m), 0); }
 export function cps(m = mods()) { return baseCps(m) * m.time * m.buff; }
-export function clickValue(m = mods()) { return (m.click * m.all + m.clickPct * cps(m)) * m.clickBuff; }
+// what one fish of a kind sells for when you catch it now
+export function fishValue(f, m = mods()) { return f.v * m.fishVal * m.clickBuff; }
+// average value of one cast, for display
+export function clickValue(m = mods()) {
+  const pool = fishPool(m), tot = pool.reduce((a, p) => a + p.w, 0);
+  return pool.reduce((a, p) => a + fishValue(p.f, m) * p.w / tot, 0) * m.hooks + m.clickPct * cps(m);
+}
+// which fish can bite now, and how likely each is
+export function fishPool(m = mods()) {
+  return FISH.map((f, i) => ({ f, w: f.tier <= m.tier ? f.w * m.luck ** i : 0 })).filter(p => p.w > 0);
+}
+export const walkTime = (m = mods()) => WALK_TIME / m.walk;
 
 // ---------------------------------------------------------------- costs
 export function priceOf(id, m = mods(), n = 1, owned = S.b[id]) {
@@ -144,6 +157,8 @@ export function tick(dt) {
   const after = hour();
   if (before < 6 && after >= 6) { S.st.days++; S.st.daysAll++; }
 
+  if (S.trip) tripTick(dt);
+
   // buffs
   for (const b of S.buffs) b.t -= dt;
   S.buffs = S.buffs.filter(b => b.t > 0);
@@ -182,11 +197,54 @@ function checkAch() {
 }
 
 // ---------------------------------------------------------------- actions
+// clicking the lake: catch fish into your basket (nothing while you are at the market)
+export const newFish = [];
 export function click() {
-  const m = mods(), v = clickValue(m);
-  earn(v);
-  S.st.clicks++; S.st.clicksAll++; S.st.clickEarned += v;
+  if (S.trip) return { busy: true };
+  const m = mods(), space = m.cap - S.bag.n;
+  if (space <= 0) return { full: true };
+  const pool = fishPool(m), tot = pool.reduce((a, p) => a + p.w, 0);
+  const n = Math.min(m.hooks, space), got = [];
+  let value = 0;
+  for (let k = 0; k < n; k++) {
+    let r = rng.r() * tot;
+    const f = (pool.find(p => (r -= p.w) < 0) || pool[0]).f;
+    const v = fishValue(f, m);
+    value += v;
+    if (!S.caught[f.id]) newFish.push(f);
+    S.caught[f.id] = (S.caught[f.id] | 0) + 1;
+    if (FISH.indexOf(f) > S.st.bestFish) S.st.bestFish = FISH.indexOf(f);
+    got.push(f);
+  }
+  value += m.clickPct * cps(m);
+  S.bag.n += n; S.bag.v += value;
+  S.st.clicks++; S.st.clicksAll++; S.st.fish += n; S.st.fishAll += n;
+  const best = got.reduce((a, f) => (FISH.indexOf(f) > FISH.indexOf(a) ? f : a), got[0]);
+  S.lastCatch = { id: best.id, n, t: S.st.time };
+  if (m.autoSell && S.bag.n >= m.cap) sellNow(0.9);
+  return { fish: got, best, value, n };
+}
+// walk to the fishmonger: go, sell, come back
+export function goSell() {
+  if (S.trip || S.bag.n <= 0) return false;
+  S.trip = { phase: 'go', t: walkTime(), len: walkTime() };
+  return true;
+}
+function sellNow(rate = 1) {
+  const v = S.bag.v * rate;
+  earn(v); S.st.clickEarned += v;
+  S.st.trips++; S.st.tripsAll++;
+  S.bag = { n: 0, v: 0 };
   return v;
+}
+export let lastSale = 0;
+function tripTick(dt) {
+  const T = S.trip;
+  T.t -= dt;
+  if (T.t > 0) return;
+  if (T.phase === 'go') { lastSale = sellNow(); T.phase = 'sell'; T.t = 0.8; T.len = 0.8; T.sold = lastSale; }
+  else if (T.phase === 'sell') { T.phase = 'back'; T.t = walkTime(); T.len = T.t; }
+  else S.trip = null;
 }
 
 export function buyBuilding(id) {
@@ -239,7 +297,7 @@ export function companyName(n = S.fw.reboots) { return COMPANIES[Math.min(n, COM
 export function reboot() {
   const g = rebootGain();
   if (g < 1) return 0;
-  const carry = { fw: S.fw, ach: S.ach, opt: S.opt, st: S.st };
+  const carry = { fw: S.fw, ach: S.ach, opt: S.opt, st: S.st, caught: S.caught };
   carry.fw.pts += g; carry.fw.total += g; carry.fw.reboots++;
   S = fresh(carry);
   log('You', `You hand the old village to your friends and found ${companyName()} further down the valley. Heritage +${g}.`);
@@ -257,6 +315,7 @@ export function catchUp(seconds) {
   S.st.days += nights; S.st.daysAll += nights;
   S.clock = (S.clock + s) % DAY_LEN;
   S.buffs = []; S.note = null;
+  if (S.trip) { if (S.trip.phase === 'go') sellNow(); S.trip = null; }
   return { away: seconds, counted: s, gain: g, rate: m.offline };
 }
 
@@ -287,6 +346,11 @@ export function sanitize(x) {
   for (const k of Object.keys(s.fw.perk)) { const p = PERKS.find(q => q.id === k); if (!p) delete s.fw.perk[k]; else s.fw.perk[k] = Math.max(0, Math.min(p.max, Math.floor(s.fw.perk[k]) || 0)); }
   s.buffs = s.buffs.filter(b => b && ['over', 'admin', 'sale'].includes(b.id) && Number.isFinite(b.t)).map(b => ({ id: b.id, t: Math.min(b.t, 600), max: Number.isFinite(b.max) ? b.max : b.t }));
   s.note = null;
+  s.bag = { n: Math.max(0, Math.floor(s.bag.n)), v: Math.max(0, s.bag.v) };
+  if (s.trip && !['go', 'sell', 'back'].includes(s.trip.phase)) s.trip = null;
+  if (s.trip) s.trip = { phase: s.trip.phase, t: Math.min(60, Math.max(0, +s.trip.t || 0)), len: Math.max(0.1, +s.trip.len || 1), sold: +s.trip.sold || 0 };
+  for (const k of Object.keys(s.caught)) if (!FISH.find(f => f.id === k)) delete s.caught[k]; else s.caught[k] = Math.max(0, Math.floor(s.caught[k]));
+  s.lastCatch = null;
   s.chat = s.chat.filter(c => c && typeof c.text === 'string' && typeof c.p === 'string').slice(0, 40).map(c => ({ t: String(c.t || ''), p: c.p, text: c.text }));
   if (![1, 10, 100, 'max'].includes(s.opt.buy)) s.opt.buy = 1;
   s.clock = ((s.clock % DAY_LEN) + DAY_LEN) % DAY_LEN;

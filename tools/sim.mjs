@@ -44,7 +44,8 @@ let clickAcc = 0, last = 0;
 while (G.S.st.time < end) {
   G.tick(step);
   const S = G.S;
-  if (S.st.time < clickMin * 60) { clickAcc += step * 6; while (clickAcc >= 1) { clickAcc--; G.click(); } }
+  if (S.st.time < clickMin * 60) { clickAcc += step * 6; while (clickAcc >= 1) { clickAcc--; const r = G.click(); if (r.full) G.goSell(); } }
+  else if (S.bag.n > 0 && !S.trip) G.goSell();
   if (S.note && S.note.t < 12 && !S.note.seen) { S.note.seen = 1; if (G.rng.r() < noteP) G.clickNote(); }
   if (Math.floor(S.st.time) !== Math.floor(S.st.time - step)) policy();
   BUILDINGS.forEach(b => { if (S.b[b.id] > 0) mark('first ' + b.name); });
@@ -55,4 +56,4 @@ while (G.S.st.time < end) {
   }
 }
 for (const x of marks) console.log(G.fmtTime(x.t).padStart(8), x.k);
-console.log('notes clicked', G.S.st.notes, 'days', G.S.st.days, 'firmware on reboot', G.rebootGain());
+console.log('fish caught', G.S.st.fish, 'trips', G.S.st.trips, 'best fish', G.S.st.bestFish, 'notes clicked', G.S.st.notes, 'days', G.S.st.days, 'firmware on reboot', G.rebootGain());

@@ -15,6 +15,8 @@ let skyKey = '', time = 0, dark = 0;
 let parts = [], walkers = [], clouds = [], lanterns = [];
 let rods = [], you = { tx: 0, ty: 0 }, lightBeam = null, dtNow = 0.016;
 const cast = { t: 0, bx: 0, by: 0 };
+const HOME_X = 72, STALL_X = 256;
+let arcs = [];
 
 // ---------------------------------------------------------------- helpers
 const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -303,6 +305,29 @@ function cottage(c, x, base, seed) {
   windowAt(c, x + 2, base - 5, 2, 2, hash(seed, Math.floor(time / 20)) > 0.3);
 }
 
+// the fishmonger's stall, where you sell your catch
+function fishmonger(c, S) {
+  const x = STALL_X - 4;
+  R(c, x + 1, GY - 13, 1, 13, '#7a5240'); R(c, x + 18, GY - 13, 1, 13, '#7a5240');
+  R(c, x - 1, GY - 16, 22, 1, sh('#4fa3c5', 0.5));
+  for (let k = 0; k < 20; k++) R(c, x + k, GY - 15, 1, 3, Math.floor(k / 2) % 2 ? '#fff6e8' : '#4fa3c5');
+  box(c, x + 1, GY - 6, 18, 6, '#a8704e');
+  R(c, x + 2, GY - 7, 16, 1, '#e6fbff');
+  for (let k = 0; k < 4; k++) { R(c, x + 3 + k * 4, GY - 8, 3, 1, ['#c9d4dc', '#f2a8c8', '#9fd05a', '#ff9a7a'][k]); R(c, x + 6 + k * 4, GY - 9, 1, 1, '#c9d4dc'); }
+  // the fishmonger herself, behind the counter
+  sprite(c, x + 12, GY - 12, ['.hh.', '.ss.', 'cccc'], { h: '#8a5a40', s: '#f0c8a0', c: '#4fa3c5' });
+  // sign with a fish
+  R(c, x + 4, GY - 22, 12, 6, '#4a2e24'); R(c, x + 5, GY - 21, 10, 4, '#f1e2c4');
+  R(c, x + 7, GY - 20, 5, 2, '#4fa3c5'); R(c, x + 12, GY - 21, 1, 4, '#4fa3c5');
+  R(c, x + 9, GY - 16, 1, 1, '#4a2e24');
+  light(x + 2, GY - 13, 16, 1, 'rgba(255,220,150,.5)', false, 8);
+}
+// a wicker basket, with fish peeking out when it has some
+function basket(c, x, y, n) {
+  R(c, x - 1, y - 1, 7, 5, INK); R(c, x, y, 5, 3, '#c9a070'); R(c, x, y + 1, 5, 1, '#a8804e');
+  if (n > 0) { R(c, x + 1, y - 1, 1, 1, '#c9d4dc'); if (n > 3) R(c, x + 3, y - 2, 1, 2, '#9fd05a'); if (n > 8) R(c, x + 2, y - 1, 1, 1, '#f2a8c8'); }
+}
+
 // ---------------------------------------------------------------- people
 const PERSON = (shirt, hair) => ({ h: hair, s: '#f0c8a0', c: shirt, l: '#4a3a4a' });
 const PERSON_ROWS = ['.hh.', '.ss.', 'cccc', '.cc.', '.l.l'];
@@ -372,6 +397,7 @@ function drawLand(S, p) {
   if (b.market > 0) market(lg);
   if (b.mill > 0) mill(lg);
   lightBeam = b.light > 0 ? lighthouse(lg) : null;
+  fishmonger(lg, S);
   if (b.fest > 0) {
     const ys = x => 84 + Math.sin((x - 20) / 150 * Math.PI) * 6;
     for (let x = 22; x < 206; x++) R(lg, x, ys(x), 1, 1, '#4a2e24');
@@ -394,12 +420,26 @@ function drawLand(S, p) {
     w.x += w.d * w.s * dtNow; if (w.x < 30 || w.x > 300) w.d *= -1;
     person(lg, w.x, FEET - 5, PERSON(w.c, '#5a3a2a'), Math.floor(time * 5 + w.s) % 2);
   }
-  // you, with your rod
-  const yx = 72, flick = cast.t > 0 ? 1 : 0;
-  sprite(lg, yx, FEET - 6, ['.hhh.', '.sss.', 'cccc.', 'cccc.', '.l.l.', '.l.l.'], { h: '#3a2a24', s: '#f0c8a0', c: '#c9584a', l: '#3f4a6a' });
-  R(lg, yx, FEET - 7, 5, 1, '#e8b84a');
-  for (let k = 0; k < 7; k++) R(lg, yx + 4 + k, FEET - 4 - k - (flick && k > 3 ? 2 : 0), 1, 1, '#7a5240');
-  you = { tx: yx + 11, ty: FEET - 11 - flick * 2 };
+  // you: fishing by the hut, or walking to the fishmonger with your basket
+  const YOU = { h: '#3a2a24', s: '#f0c8a0', c: '#c9584a', l: '#3f4a6a' };
+  const T = S.trip;
+  if (!T) {
+    const yx = HOME_X, flick = cast.t > 0 ? 1 : 0;
+    sprite(lg, yx, FEET - 6, ['.hhh.', '.sss.', 'cccc.', 'cccc.', '.l.l.', '.l.l.'], YOU);
+    R(lg, yx, FEET - 7, 5, 1, '#e8b84a');
+    for (let k = 0; k < 7; k++) R(lg, yx + 4 + k, FEET - 4 - k - (flick && k > 3 ? 2 : 0), 1, 1, '#7a5240');
+    you = { tx: yx + 11, ty: FEET - 11 - flick * 2 };
+    basket(lg, yx - 7, FEET - 4, S.bag.n);
+  } else {
+    const k = T.len ? 1 - T.t / T.len : 1;
+    const x = T.phase === 'go' ? HOME_X + (STALL_X - HOME_X) * k : T.phase === 'sell' ? STALL_X : STALL_X - (STALL_X - HOME_X) * k;
+    const step = T.phase === 'sell' ? 0 : Math.floor(time * 8) % 2;
+    sprite(lg, x, FEET - 6, ['.hhh.', '.sss.', 'cccc.', 'cccc.', step ? '.l.l.' : '..ll.', step ? 'l...l' : '..ll.'], YOU);
+    R(lg, x, FEET - 7, 5, 1, '#e8b84a');
+    basket(lg, x + (T.phase === 'back' ? -5 : 5), FEET - 6, T.phase === 'go' ? S.bag.n : 0);
+    if (T.phase === 'sell' && Math.random() < 0.5) parts.push({ x: STALL_X + 4 + Math.random() * 8, y: FEET - 16, vx: (Math.random() - 0.5) * 10, vy: -12, life: 0.7, col: '#ffd24a' });
+    cast.bx = 0;
+  }
   // smoke on land
   for (const q of parts) if (q.smoke && !q.wat) { lg.globalAlpha = Math.min(1, q.life * 0.6); const r = 1 + (3.2 - q.life) * 0.7; R(lg, q.x - r / 2, q.y - r / 2, r, r, '#efe9df'); }
   lg.globalAlpha = 1;
@@ -442,10 +482,11 @@ export function initScene(canvas) {
   lanterns = Array.from({ length: 10 }, (_, i) => ({ x: hash(i, 40) * W, y: HZ + 6 + hash(i, 41) * 40, s: 0.6 + hash(i, 42) }));
 }
 
-export function clickFx() {
+export function clickFx(col = '#c9d4dc') {
   cast.t = 0.5;
   cast.bx = 96 + Math.random() * 120; cast.by = HZ + 8 + Math.random() * 30;
   for (let i = 0; i < 6; i++) parts.push({ x: cast.bx, y: cast.by, vx: (Math.random() - 0.5) * 16, vy: -8 - Math.random() * 8, life: 0.5, col: '#e6fbff', water: 1 });
+  arcs.push({ x0: cast.bx, y0: cast.by, x1: HOME_X - 5, y1: FEET - 6, t: 0, dur: 0.55, col });
 }
 
 // ---------------------------------------------------------------- frame
@@ -498,6 +539,11 @@ export function drawScene(S) {
   for (const q of parts) if (!q.smoke && !q.water && q.y >= HZ) { g.globalAlpha = Math.min(1, q.life * 2); R(g, q.x, q.y, 1, 1, q.col); }
   g.globalAlpha = 1;
 
+  arcs = arcs.filter(a => (a.t += dt) < a.dur);
+  for (const a of arcs) {
+    const k = a.t / a.dur, x = a.x0 + (a.x1 - a.x0) * k, y = a.y0 + (a.y1 - a.y0) * k - Math.sin(k * Math.PI) * 22;
+    R(g, x - 1, y - 1, 5, 3, INK); R(g, x, y, 3, 1, a.col); R(g, x + 3, y - 1, 1, 3, a.col);
+  }
   // soft glows at night: windows, lanterns, the lighthouse
   if (p.dark > 0.2) {
     for (const [x, y, w, hh, , , r] of lights) if (r) halo(x + w / 2, y + hh / 2, r, 'rgba(255,200,110,');

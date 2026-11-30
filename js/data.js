@@ -6,7 +6,7 @@
 // base: first cost, cps: coins per second each. Cost rises ×1.15 per one owned.
 export const COST_GROWTH = 1.15;
 export const BUILDINGS = [
-  { id: 'rod', name: 'Fishing rod', plural: 'Fishing rods', icon: '🎣', base: 12, cps: 0.1, desc: 'A friend sits on the bank and fishes for you.' },
+  { id: 'rod', name: 'Fishing friend', plural: 'Fishing friends', icon: '🎣', base: 12, cps: 0.1, desc: 'A friend fishes from the bank and sells their own catch.' },
   { id: 'boat', name: 'Rowboat', plural: 'Rowboats', icon: '🛶', base: 110, cps: 0.9, desc: 'Out to the deep water where the big ones are.' },
   { id: 'jetty', name: 'Jetty', plural: 'Jetties', icon: '🪵', base: 1.2e3, cps: 7, desc: 'Somewhere to tie up the boats and dangle your feet.' },
   { id: 'smoke', name: 'Smokehouse', plural: 'Smokehouses', icon: '🐟', base: 1.4e4, cps: 45, desc: 'Smoked trout sells for three times the price.' },
@@ -23,11 +23,33 @@ export const BUILDINGS = [
   { id: 'castle', name: 'Castle', plural: 'Castles', icon: '🏰', base: 7e16, cps: 1.9e10, desc: 'The old castle on the hill, restored. Your village is famous.' },
 ];
 
+// ---------------------------------------------------------------- fish
+// v: coins each, w: how often it bites, tier: which bait it needs.
+// Rarer fish (higher index) get more likely with Patience upgrades.
+export const FISH = [
+  { id: 'minnow', name: 'Minnow', v: 1, w: 100, tier: 0, col: '#c9d4dc' },
+  { id: 'perch', name: 'Perch', v: 3, w: 45, tier: 0, col: '#9fd05a' },
+  { id: 'roach', name: 'Roach', v: 7, w: 30, tier: 1, col: '#e8b0a0' },
+  { id: 'trout', name: 'Trout', v: 18, w: 14, tier: 1, col: '#f2a8c8' },
+  { id: 'carp', name: 'Carp', v: 45, w: 7, tier: 2, col: '#e0b050' },
+  { id: 'pike', name: 'Pike', v: 120, w: 3.5, tier: 2, col: '#7fbf6a' },
+  { id: 'eel', name: 'Eel', v: 320, w: 1.8, tier: 3, col: '#8a8f6a' },
+  { id: 'salmon', name: 'Salmon', v: 900, w: 0.9, tier: 3, col: '#ff9a7a' },
+  { id: 'char', name: 'Arctic char', v: 2600, w: 0.45, tier: 4, col: '#ff7a5a' },
+  { id: 'sturgeon', name: 'Sturgeon', v: 8000, w: 0.22, tier: 4, col: '#b0b8c8' },
+  { id: 'gtrout', name: 'Golden trout', v: 26000, w: 0.09, tier: 5, col: '#ffd24a' },
+  { id: 'ghost', name: 'Ghost carp', v: 90000, w: 0.035, tier: 5, col: '#e8f4ff' },
+  { id: 'whiskers', name: 'Old Whiskers', v: 4e5, w: 0.012, tier: 6, col: '#c9a070', legend: true },
+  { id: 'serpent', name: 'The Lake Serpent', v: 2e6, w: 0.004, tier: 6, col: '#5fd0b0', legend: true },
+];
+export const BASKET_START = 10;
+export const WALK_TIME = 3.5; // seconds each way to the fishmonger, before upgrades
+
 // ---------------------------------------------------------------- upgrades
 // fx(m) changes the modifier object built in game.js (mods()).
 // req(S) decides when the upgrade appears in the shop.
 export const UPGRADES = [];
-const U = (id, name, desc, cost, req, fx, kind = 'misc') => UPGRADES.push({ id, name, desc, cost, req, fx, kind });
+const U = (id, name, desc, cost, req, fx, kind = 'misc', icon = '') => UPGRADES.push({ id, name, desc, cost, req, fx, kind, icon });
 
 // every building gets 9 upgrades, each doubles it, unlocked at these counts
 export const MK_AT = [1, 5, 25, 50, 100, 150, 200, 250, 300];
@@ -38,13 +60,37 @@ for (const b of BUILDINGS) {
     S => S.b[b.id] >= at, m => { m.b[b.id] *= 2; }, b.id));
 }
 
-// casting (clicking)
-U('clk1', 'Better bait', 'Each cast gives ×2 coins.', 100, S => S.b.rod >= 1, m => { m.click *= 2; }, 'click');
-U('clk2', 'Lucky lure', 'Each cast gives ×2 coins.', 500, S => S.b.rod >= 1, m => { m.click *= 2; }, 'click');
-U('clk3', 'Golden hook', 'Each cast gives ×2 coins.', 1e4, S => S.b.rod >= 10, m => { m.click *= 2; }, 'click');
+// ---- your own fishing: gear (kind 'click', kept by the Old tackle box perk)
+// hooks and nets: fish per cast
+[['hook1', 'Double hook', 2, 300, S => S.st.clicks >= 20], ['hook2', 'Treble hook', 3, 8e3, S => S.u.hook1], ['hook3', 'Hand net', 5, 3e5, S => S.u.hook2],
+ ['hook4', 'Cast net', 10, 3e7, S => S.u.hook3], ['hook5', 'Long line', 25, 5e9, S => S.u.hook4], ['hook6', 'Enchanted net', 60, 5e12, S => S.u.hook5]]
+  .forEach(([id, name, n, cost, req]) => U(id, name, `Catch ${n} fish with every cast.`, cost, req, m => { m.hooks = Math.max(m.hooks, n); }, 'click', '🪝'));
+// what you can carry
+[['bag1', 'Wicker creel', 25, 40, S => S.st.trips >= 1], ['bag2', 'Backpack', 60, 1.5e3, S => S.u.bag1], ['bag3', 'Big backpack', 150, 5e4, S => S.u.bag2],
+ ['bag4', 'Handcart', 400, 2e6, S => S.u.bag3], ['bag5', 'Pony cart', 1000, 1e8, S => S.u.bag4], ['bag6', 'Wagon', 3000, 1e10, S => S.u.bag5],
+ ['bag7', 'Cargo boat', 10000, 1e12, S => S.u.bag6], ['bag8', 'Bottomless creel', 50000, 1e15, S => S.u.bag7]]
+  .forEach(([id, name, n, cost, req]) => U(id, name, `Carry up to ${n.toLocaleString('en-GB')} fish before you have to sell.`, cost, req, m => { m.cap = Math.max(m.cap, n); }, 'click', '🎒'));
+// bait: unlocks rarer kinds of fish
+[['bait1', 'Maggots', 1, 120, S => S.st.fishAll >= 15], ['bait2', 'Sweetcorn', 2, 4e3, S => S.u.bait1], ['bait3', 'Spinner lure', 3, 1.5e5, S => S.u.bait2],
+ ['bait4', 'Deep line', 4, 1e7, S => S.u.bait3 && S.b.boat >= 1], ['bait5', 'Glow bait', 5, 3e9, S => S.u.bait4], ['bait6', 'Legendary lure', 6, 1e12, S => S.u.bait5]]
+  .forEach(([id, name, t, cost, req]) => U(id, name, `New, rarer fish start biting: ${FISH.filter(f => f.tier === t).map(f => f.name).join(' and ')}.`, cost, req, m => { m.tier = Math.max(m.tier, t); }, 'click', '🪱'));
+// patience: rarer fish bite more often
+['I', 'II', 'III', 'IV', 'V', 'VI'].forEach((r, k) => {
+  const cost = 2e3 * 40 ** k;
+  U(`luckr${k}`, `Patience ${r}`, 'Rare fish bite more often.', cost, S => S.u[`bait${k + 1}`], m => { m.luck *= 1.6; }, 'click', '🍀');
+});
+// fish value
+[['val1', 'Gut and clean', 1.5, 250, S => S.st.trips >= 2], ['val2', 'Ice box', 1.5, 8e3, S => S.u.val1], ['val3', 'Smoked fish', 2, 2e5, S => S.b.smoke >= 1],
+ ['val4', 'Fishmonger\'s friend', 2, 2e7, S => S.u.val3], ['val5', 'Famous fish', 2, 5e9, S => S.b.inn >= 10], ['val6', 'Fish pie recipe', 2, 1e12, S => S.b.bakery >= 50],
+ ['val7', 'Royal warrant', 3, 1e16, S => S.b.castle >= 1]]
+  .forEach(([id, name, x, cost, req]) => U(id, name, `Every fish you sell is worth ×${x}.`, cost, req, m => { m.fishVal *= x; }, 'click', '💰'));
+// getting to the market
+[['walk1', 'Good boots', 1.5, 150, S => S.st.trips >= 1], ['walk2', 'Bicycle', 2, 1e4, S => S.u.walk1], ['walk3', 'Pony', 2, 1e6, S => S.u.walk2], ['walk4', 'Railway pass', 3, 1e16, S => S.b.rail >= 1]]
+  .forEach(([id, name, x, cost, req]) => U(id, name, `Walk to the fishmonger and back ×${x} faster.`, cost, req, m => { m.walk *= x; }, 'click', '🥾'));
+U('auto1', 'Delivery boy', 'Whenever your basket is full, it gets sold for you straight away (at 90% of the price).', 3e5, S => S.st.trips >= 15, m => { m.autoSell = true; }, 'click', '🧒');
 ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'].forEach((r, k) => {
   const cost = 5e4 * 100 ** k;
-  U(`cmac${k}`, `Angler's instinct ${r}`, 'Each cast also gives 1% of your coins per second.', cost, S => S.st.earned >= cost * 0.5 && S.st.clicks >= 50, m => { m.clickPct += 0.01; }, 'click');
+  U(`cmac${k}`, `Angler's instinct ${r}`, 'Every cast also catches 1% of your coins per second in extra value.', cost, S => S.st.earned >= cost * 0.5 && S.st.fishAll >= 50, m => { m.clickPct += 0.01; }, 'click', '✨');
 });
 
 // the whole village
@@ -73,7 +119,7 @@ U('syn2', 'Angling contest', 'Fishing rods earn another +5% for every other buil
 export const NOTE_EFFECTS = [
   { id: 'cash', w: 5, name: 'Golden fish', text: 'Free coins' },
   { id: 'over', w: 4, name: 'Village fair', text: 'Everything ×5 for 60 s', dur: 60 },
-  { id: 'admin', w: 2, name: 'Big catch', text: 'Casts ×100 for 12 s', dur: 12 },
+  { id: 'admin', w: 2, name: 'Feeding frenzy', text: 'Fish you catch are worth ×10 for 20 s', dur: 20 },
   { id: 'sale', w: 2, name: 'Travelling merchant', text: 'Buildings 40% off for 20 s', dur: 20 },
 ];
 export const NOTE_PASSWORDS = ['trout', 'carp', 'perch', 'pike', 'salmon', 'char'];
@@ -86,12 +132,13 @@ export const START_HOUR = 6;
 export const PERKS = [
   { id: 'boost', name: 'Family recipe', max: 20, cost: l => 2 + l * 2, desc: 'Everything ×1.1 per level.', fx: (m, l) => { m.all *= 1.1 ** l; } },
   { id: 'quick', name: 'Good neighbours', max: 1, cost: () => 3, desc: 'Each new village starts with 10 Fishing rods and 5 Rowboats.' },
-  { id: 'grip', name: 'Steady hands', max: 5, cost: l => 2 + l * 3, desc: 'Each cast also gives +2% of your coins per second, per level.', fx: (m, l) => { m.clickPct += 0.02 * l; } },
+  { id: 'grip', name: 'Steady hands', max: 5, cost: l => 2 + l * 3, desc: 'Every cast also catches +2% of your coins per second in extra value, per level.', fx: (m, l) => { m.clickPct += 0.02 * l; } },
   { id: 'eye', name: 'Keen eyes', max: 3, cost: l => 4 + l * 4, desc: 'The golden fish turns up 20% more often per level.', fx: (m, l) => { m.noteFreq *= 1.2 ** l; } },
+  { id: 'legs', name: 'Long legs', max: 3, cost: l => 3 + l * 3, desc: 'Walk to the fishmonger ×1.5 faster per level.', fx: (m, l) => { m.walk *= 1.5 ** l; } },
   { id: 'deal', name: 'Old friends', max: 5, cost: l => 5 + l * 5, desc: 'Buildings cost 4% less per level.', fx: (m, l) => { m.costMult *= 0.96 ** l; } },
   { id: 'owl', name: 'Lantern makers', max: 1, cost: () => 10, desc: 'No night-time slowdown, ever.', fx: m => { m.night = Math.max(m.night, 1); } },
   { id: 'sleep', name: 'Trusty caretaker', max: 1, cost: () => 8, desc: 'While the game is closed you earn at full speed (not half) for up to 24 h (not 8 h).', fx: m => { m.offline = 1; m.offlineCap = 86400; } },
-  { id: 'memory', name: 'Old tackle box', max: 1, cost: () => 25, desc: 'Each new village starts with every casting upgrade already bought.' },
+  { id: 'memory', name: 'Old tackle box', max: 1, cost: () => 25, desc: 'Each new village starts with all your fishing gear (hooks, baskets, bait, boots...).' },
 ];
 
 // each new village you found
@@ -109,7 +156,11 @@ for (const b of BUILDINGS) OWN_AT.forEach((at, k) => A(`own_${b.id}_${at}`,
   .forEach(([n, x], k) => A(`earn${k}`, n, `Earn ${fmtShort(x)} coins in one village.`, S => S.st.earned >= x));
 [['A nibble', 10], ['Bustling', 1e3], ['Thriving', 1e5], ['Boom town', 1e7], ['Golden age', 1e9], ['Famous far and wide', 1e11], ['Legend of the lake', 1e13]]
   .forEach(([n, x], k) => A(`cps${k}`, n, `Earn ${fmtShort(x)} coins per second.`, S => S.st.cpsBest >= x));
-[['Keen', 100], ['Good catch', 1000], ['Master angler', 10000]].forEach(([n, x], k) => A(`clk${k}`, n, `Cast ${x.toLocaleString('en-GB')} times.`, S => S.st.clicksAll >= x));
+[['Keen', 100], ['Good catch', 1000], ['Master angler', 10000], ['Fish for days', 100000]].forEach(([n, x], k) => A(`clk${k}`, n, `Catch ${x.toLocaleString('en-GB')} fish yourself.`, S => S.st.fishAll >= x));
+[['Market day', 1], ['Regular', 25], ['Known by name', 250], ['Part of the furniture', 2500]].forEach(([n, x], k) => A(`trip${k}`, n, `Sell your catch ${x} time${x > 1 ? 's' : ''}.`, S => S.st.tripsAll >= x));
+[['Collector', 4], ['Naturalist', 8], ['Every fish in the lake', 14]].forEach(([n, x], k) => A(`spec${k}`, n, `Catch ${x} different kinds of fish.`, S => Object.keys(S.caught).length >= x));
+A('legend1', 'Old Whiskers', 'Catch the legendary catfish.', S => (S.caught.whiskers | 0) > 0);
+A('legend2', 'Here be serpents', 'Catch the Lake Serpent.', S => (S.caught.serpent | 0) > 0);
 [['Something shiny', 1], ['Gold rush', 10], ['Fish whisperer', 50], ['King of the lake', 200]].forEach(([n, x], k) => A(`note${k}`, n, `Catch ${x} golden fish.`, S => S.st.notesAll >= x));
 [['First sunset', 1], ['Settled in', 10], ['Old-timer', 100]].forEach(([n, x], k) => A(`day${k}`, n, `Live through ${x} day${x > 1 ? 's' : ''}.`, S => S.st.daysAll >= x));
 [['New beginnings', 1], ['Village founder', 5], ['Dynasty', 10]].forEach(([n, x], k) => A(`reb${k}`, n, `Found ${x} new village${x > 1 ? 's' : ''}.`, S => S.fw.reboots >= x));
