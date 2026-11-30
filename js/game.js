@@ -4,7 +4,7 @@ import {
   PERKS, COMPANIES, ACHIEVEMENTS, CHAT, PEOPLE,
 } from './data.js';
 
-export const SAVE_KEY = 'night-shift-save-1';
+export const SAVE_KEY = 'lantern-lake-save-1';
 export let S = null;
 export function setState(x) { S = x; }
 export const rng = { r: () => Math.random() };
@@ -48,7 +48,7 @@ export function fresh(carry) {
     for (const k of ['clicksAll', 'notesAll', 'daysAll', 'earnedAll']) x.st[k] = carry.st[k];
   }
   const pk = x.fw.perk;
-  if (pk.quick) { x.b.mop = 10; x.b.intern = 5; }
+  if (pk.quick) { x.b.rod = 10; x.b.boat = 5; }
   if (pk.memory) for (const u of UPGRADES) if (u.kind === 'click') x.u[u.id] = true;
   return x;
 }
@@ -65,8 +65,8 @@ export function clockText() {
 export function mods() {
   const m = {
     b: Object.fromEntries(BUILDINGS.map(b => [b.id, 1])),
-    click: 1, clickPct: 0, all: 1, day: 0.8, night: 1.3,
-    noteFreq: 1, noteLife: 1, noteDur: 1, costMult: 1, internSyn: 0,
+    click: 1, clickPct: 0, all: 1, day: 1.2, night: 0.8,
+    noteFreq: 1, noteLife: 1, noteDur: 1, costMult: 1, rodSyn: 0,
     offline: 0.5, offlineCap: 28800, buff: 1, clickBuff: 1,
   };
   for (const u of UPGRADES) if (S.u[u.id]) u.fx(m);
@@ -86,9 +86,9 @@ export function mods() {
 export function buildingCps(id, m) {
   const b = BUILDINGS.find(x => x.id === id);
   let v = b.cps * S.b[id] * m.b[id] * m.all;
-  if (id === 'intern' && m.internSyn) {
-    const others = BUILDINGS.reduce((a, x) => a + (x.id === 'intern' ? 0 : S.b[x.id]), 0);
-    v *= 1 + m.internSyn * others;
+  if (id === 'rod' && m.rodSyn) {
+    const others = BUILDINGS.reduce((a, x) => a + (x.id === 'rod' ? 0 : S.b[x.id]), 0);
+    v *= 1 + m.rodSyn * others;
   }
   return v;
 }
@@ -195,7 +195,7 @@ export function buyBuilding(id) {
   if (S.c < cost) return 0;
   const first = S.b[id] === 0;
   S.c -= cost; S.b[id] += n;
-  if (first) { const b = BUILDINGS.find(x => x.id === id); log('Unit 7', `New: ${b.name}. ${b.desc}`); }
+  if (first) { const b = BUILDINGS.find(x => x.id === id); log('You', `New: ${b.name}. ${b.desc}`); }
   return n;
 }
 
@@ -225,7 +225,7 @@ export function clickNote() {
   if (e.id === 'cash') {
     const g = Math.min(S.c * 0.2, cps(m) * 480) + 25;
     earn(g);
-    return { e, text: `Expense claim: +${fmt(g)} credits` };
+    return { e, text: `Golden fish! +${fmt(g)} coins` };
   }
   const dur = e.dur * m.noteDur;
   const old = S.buffs.find(b => b.id === e.id);
@@ -242,7 +242,7 @@ export function reboot() {
   const carry = { fw: S.fw, ach: S.ach, opt: S.opt, st: S.st };
   carry.fw.pts += g; carry.fw.total += g; carry.fw.reboots++;
   S = fresh(carry);
-  log('Unit 7', `Rebooted. New job: night cleaner at ${companyName()}. Firmware +${g}.`);
+  log('You', `You hand the old village to your friends and found ${companyName()} further down the valley. Heritage +${g}.`);
   return g;
 }
 
@@ -304,10 +304,10 @@ export function load(store) {
 }
 export function exportSave() {
   S.t = Date.now();
-  return 'NS1:' + btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+  return 'LL1:' + btoa(unescape(encodeURIComponent(JSON.stringify(S))));
 }
 export function importSave(str) {
   str = String(str).trim();
-  if (str.startsWith('NS1:')) str = str.slice(4);
+  if (str.startsWith('LL1:')) str = str.slice(4);
   S = sanitize(JSON.parse(decodeURIComponent(escape(atob(str)))));
 }

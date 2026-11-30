@@ -34,9 +34,9 @@ updateTitle();
 
 if (had) {
   const r = G.catchUp((Date.now() - G.S.t) / 1000);
-  if (r && r.gain >= 1) modal(`<h2>Welcome back</h2><p class="note2">You were away for ${G.fmtTime(r.away)}. Your buildings kept working${r.rate < 1 ? ' at half speed' : ''}${r.counted < r.away ? ` (up to ${G.fmtTime(r.counted)})` : ''}.</p><div class="credits" style="text-align:center">+${G.fmt(r.gain)} <small>credits</small></div>`);
+  if (r && r.gain >= 1) modal(`<h2>Welcome back</h2><p class="note2">You were away for ${G.fmtTime(r.away)}. The village kept working${r.rate < 1 ? ' at half speed' : ''}${r.counted < r.away ? ` (up to ${G.fmtTime(r.counted)})` : ''}.</p><div class="credits" style="text-align:center">+${G.fmt(r.gain)} <small>coins</small></div>`);
 } else {
-  G.log('Unit 7', 'Night shift, day one. Everyone has gone home. Time to tidy up.');
+  G.log('You', 'The old fishing hut is yours. Kettle on, rod ready, let us see what is biting.');
   modal(HOW_TO);
 }
 
@@ -47,7 +47,7 @@ setInterval(() => {
   let dt = (now - last) / 1000; last = now;
   if (dt > 300) { G.catchUp(dt); return; }   // the computer slept: count it as time away
   while (dt > 0) { const d = Math.min(0.5, dt); G.tick(d); dt -= d; }
-  while (G.newAch.length) { const a = G.newAch.shift(); toast(`🏆 <b>${esc(a.name)}</b> · ${esc(a.desc)} (+1% credits)`); }
+  while (G.newAch.length) { const a = G.newAch.shift(); toast(`🏆 <b>${esc(a.name)}</b> · ${esc(a.desc)} (+1% coins)`); }
 }, 100);
 
 let lastUi = 0;
@@ -63,13 +63,6 @@ setInterval(() => G.save(store), 10000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) G.save(store); });
 window.addEventListener('pagehide', () => G.save(store));
 
-// sticky note
-document.getElementById('note').addEventListener('click', e => {
-  const r = G.clickNote();
-  if (r) { toast(`🗒️ <b>${esc(r.text)}</b>`); pop(e.clientX, e.clientY, r.e.name + '!'); }
-  render();
-});
-
 // everything else
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-a]');
@@ -80,7 +73,12 @@ document.addEventListener('click', e => {
     case 'click': {
       const g = G.click();
       pop(e.clientX, e.clientY, '+' + G.fmt(g));
-      clickFx(); wrap.classList.add('hit'); setTimeout(() => wrap.classList.remove('hit'), 70);
+      clickFx(e, wrap); wrap.classList.add('hit'); setTimeout(() => wrap.classList.remove('hit'), 70);
+      break;
+    }
+    case 'fish': {
+      const r = G.clickNote();
+      if (r) { toast(`✨ <b>${esc(r.text)}</b>`); pop(e.clientX, e.clientY, r.e.name + '!'); }
       break;
     }
     case 'buy': G.buyBuilding(v); break;
@@ -90,7 +88,7 @@ document.addEventListener('click', e => {
     case 'tab': G.S.opt.tab = v; break;
     case 'perk': G.buyPerk(v); break;
     case 'reboot':
-      if (arm('reboot')) { const g = G.reboot(); if (g) { toast(`🔄 <b>Rebooted</b> · +${g} firmware`); G.save(store); } }
+      if (arm('reboot')) { const g = G.reboot(); if (g) { toast(`🏡 <b>New village founded</b> · +${g} heritage`); G.save(store); } }
       invalidate(); break;
     case 'help': modal(HOW_TO); return;
     case 'hide': toggleBoss(true); return;
@@ -101,11 +99,11 @@ document.addEventListener('click', e => {
     case 'export': setExport(G.exportSave()); break;
     case 'import': {
       try { G.importSave(document.getElementById('saveText').value); setExport(''); invalidate(); G.save(store); toast('Save imported.'); }
-      catch { modal('<h2>That did not work</h2><p class="note2">The save code could not be read. Copy the whole code, including NS1: at the start.</p>'); }
+      catch { modal('<h2>That did not work</h2><p class="note2">The save code could not be read. Copy the whole code, including LL1: at the start.</p>'); }
       break;
     }
     case 'wipe':
-      if (arm('wipe')) { G.setState(G.fresh()); G.log('Unit 7', 'Night shift, day one. Everyone has gone home. Time to tidy up.'); G.save(store); }
+      if (arm('wipe')) { G.setState(G.fresh()); G.log('You', 'The old fishing hut is yours. Kettle on, rod ready, let us see what is biting.'); G.save(store); }
       invalidate(); break;
   }
   render();

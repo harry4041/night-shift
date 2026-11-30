@@ -43,11 +43,11 @@ const m = () => M;
 
 // ---------------------------------------------------------------- header + bank
 function header() {
-  panel('company', 'c' + G.S.fw.reboots, () => V(() => 'night cleaner at ' + G.companyName()));
-  panel('daybar', 'd', () => `<div class="track"><i class="mark"${CL(() => G.isNight(), 'moon')}></i></div><div class="lbl board">${V(() => `${G.isNight() ? 'Night' : 'Day'} ${G.S.st.days + 1} · ${G.clockText()} · ×${G.isNight() ? M.night : M.day}`)}</div>`);
+  panel('company', 'c' + G.S.fw.reboots, () => V(() => G.S.fw.reboots ? 'now living in ' + G.companyName() : 'a cosy idle game'));
+  panel('daybar', 'd', () => `<div class="track"><i class="mark"${CL(() => G.isNight(), 'moon')}></i></div><div class="lbl board">${V(() => `Day ${G.S.st.days + 1} · ${G.clockText()} · ${G.isNight() ? 'quiet night' : 'busy day'} ×${G.isNight() ? M.night : M.day}`)}</div>`);
   const mk = document.querySelector('#daybar .mark');
   if (mk) mk.style.left = (G.hour() / 24 * 100).toFixed(2) + '%';
-  panel('rhud', 'r', () => `<div class="board">${V(() => fmt(G.clickValue(M)))} <b>per click</b><br>${V(() => G.S.fw.pts ? fmt(G.S.fw.pts) + ' firmware' : G.isNight() ? 'nobody is watching' : 'act casual: staff are in')}</div>`);
+  panel('rhud', 'r', () => `<div class="board">${V(() => fmt(G.clickValue(M)))} <b>per cast</b><br>${V(() => G.S.fw.pts ? fmt(G.S.fw.pts) + ' heritage' : G.isNight() ? 'the village sleeps' : 'the village is busy')}</div>`);
 }
 
 function nextThing() {
@@ -64,7 +64,7 @@ function nextThing() {
 }
 
 function bank() {
-  panel('bank', 'b', () => `<div class="board"><div class="credits">${V(() => fmt(G.S.c))} <small>credits</small></div>
+  panel('bank', 'b', () => `<div class="board"><div class="credits">${V(() => fmt(G.S.c))} <small>coins</small></div>
     <div class="cps">${V(() => fmt(G.cps(M)) + ' per second')} <span class="mult"${CL(() => M.time * M.buff < 1, 'low')}>${V(() => { const x = M.time * M.buff; return x === 1 ? '' : '×' + +x.toFixed(2); })}</span></div>
     <div class="next">${V(nextThing)}</div></div>`);
   panel('buffs', G.S.buffs.map(b => b.id).join(','), () => G.S.buffs.map(b => {
@@ -74,7 +74,7 @@ function bank() {
 }
 
 // ---------------------------------------------------------------- upgrades
-const UP_ICON = { click: '🧽', all: '⏱️', time: '🌙', note: '🗒️', intern: '🎓', misc: '⭐' };
+const UP_ICON = { click: '🪝', all: '🏡', time: '🏮', note: '✨', misc: '⭐' };
 const upIcon = u => (BUILDINGS.find(b => b.id === u.kind) || {}).icon || UP_ICON[u.kind] || '⭐';
 function upgrades() {
   const S = G.S;
@@ -100,7 +100,7 @@ function shop() {
       const st = states[i];
       if (st === 'none') return;
       if (st === 'hidden') {
-        h += `<div class="bld no hid"><span class="ic">❔</span><div><div class="nm">???</div><div class="sub">Earn more credits to find out</div></div><div class="cost">${fmt(b.base)}</div></div>`;
+        h += `<div class="bld no hid"><span class="ic">❔</span><div><div class="nm">???</div><div class="sub">Earn more coins to find out</div></div><div class="cost">${fmt(b.base)}</div></div>`;
         return;
       }
       h += `<div class="bld" data-a="buy" data-v="${b.id}" title="${esc(b.desc)}"${CL(() => G.S.c < G.buyPlan(b.id, M).cost, 'no')}>
@@ -121,8 +121,8 @@ function shop() {
 // ---------------------------------------------------------------- tabs
 export const seen = { chat: 0 };
 function tabList(S) {
-  const t = [['chat', 'Office chat'], ['stats', 'Stats'], ['ach', 'Achievements']];
-  if (G.rebootGain() >= 1 || S.fw.reboots > 0) t.push(['reboot', 'Reboot']);
+  const t = [['chat', 'Gossip'], ['stats', 'Stats'], ['ach', 'Achievements']];
+  if (G.rebootGain() >= 1 || S.fw.reboots > 0) t.push(['reboot', 'New village']);
   t.push(['opt', 'Options']);
   return t;
 }
@@ -138,15 +138,15 @@ function tabs() {
 const COLOURS = ['#c0703c', '#4f8cc9', '#8c6bc8', '#3e9a6e', '#c24f6b', '#b8962e', '#5a6b8c'];
 function avatar(p) {
   const h = [...p].reduce((a, c) => a + c.charCodeAt(0), 0);
-  const init = p === 'Unit 7' ? 'U7' : p.split(/[\s(]/).filter(Boolean).slice(0, 1).map(w => w[0]).join('') + (p.match(/\((\w)/) || ['', ''])[1];
-  return `<span class="av" style="background:${p === 'Unit 7' ? '#5a6b8c' : COLOURS[h % COLOURS.length]}">${esc(init)}</span>`;
+  const init = p === 'You' ? 'You' : p.split(/[\s(]/).filter(Boolean).slice(0, 1).map(w => w[0]).join('') + (p.match(/\((\w)/) || ['', ''])[1];
+  return `<span class="av" style="background:${p === 'You' ? '#6b8a5a' : COLOURS[h % COLOURS.length]}">${esc(init)}</span>`;
 }
 function tabChat(S) {
   const top = S.chat[0];
   panel('tab', 'chat|' + S.chat.length + '|' + (top ? top.text : ''), () => {
-    let h = '<h3>Office chat <span class="r">the day staff, none the wiser</span></h3>';
-    if (!S.chat.length) h += '<p class="note2">Quiet tonight. The day staff will start talking once things get weird.</p>';
-    for (const c of S.chat) h += `<div class="msg ${c.p === 'Unit 7' ? 'me' : ''}">${avatar(c.p)}<div><div class="who">${esc(c.p)}<span>${esc(c.t)}</span></div><div class="tx">${esc(c.text)}</div></div></div>`;
+    let h = '<h3>Village gossip <span class="r">what the neighbours are saying</span></h3>';
+    if (!S.chat.length) h += '<p class="note2">Quiet on the shore. The neighbours will chat once the village gets going.</p>';
+    for (const c of S.chat) h += `<div class="msg ${c.p === 'You' ? 'me' : ''}">${avatar(c.p)}<div><div class="who">${esc(c.p)}<span>${esc(c.t)}</span></div><div class="tx">${esc(c.text)}</div></div></div>`;
     return h;
   });
 }
@@ -155,19 +155,19 @@ function tabStats(S) {
   panel('tab', 'stats', () => {
     const st = (k, f) => `<span class="k">${k}</span><span class="v">${V(f)}</span>`;
     return `<h3>Stats</h3><div class="kv">
-      ${st('Credits earned at this company', () => fmt(G.S.st.earned))}
-      ${st('Credits earned ever', () => fmt(G.S.st.earnedAll))}
-      ${st('Best credits per second', () => fmt(G.S.st.cpsBest))}
+      ${st('Coins earned in this village', () => fmt(G.S.st.earned))}
+      ${st('Coins earned ever', () => fmt(G.S.st.earnedAll))}
+      ${st('Best coins per second', () => fmt(G.S.st.cpsBest))}
       ${st('Buildings owned', () => BUILDINGS.reduce((a, b) => a + G.S.b[b.id], 0))}
       ${st('Upgrades bought', () => Object.keys(G.S.u).length + ' / ' + UPGRADES.length)}
-      ${st('Clicks (this company)', () => G.S.st.clicks)}
-      ${st('Credits from clicking', () => fmt(G.S.st.clickEarned))}
-      ${st('Sticky notes found', () => G.S.st.notes + ' (' + G.S.st.notesAll + ' ever)')}
-      ${st('Nights worked', () => G.S.st.days + ' (' + G.S.st.daysAll + ' ever)')}
-      ${st('Time at this company', () => G.fmtTime(G.S.st.time))}
-      ${st('Reboots', () => G.S.fw.reboots)}
+      ${st('Casts (this village)', () => G.S.st.clicks)}
+      ${st('Coins from casting', () => fmt(G.S.st.clickEarned))}
+      ${st('Golden fish caught', () => G.S.st.notes + ' (' + G.S.st.notesAll + ' ever)')}
+      ${st('Days lived', () => G.S.st.days + ' (' + G.S.st.daysAll + ' ever)')}
+      ${st('Time in this village', () => G.fmtTime(G.S.st.time))}
+      ${st('Villages founded', () => G.S.fw.reboots)}
       ${st('Bonus from achievements', () => '+' + Object.keys(G.S.ach).length + '%')}
-      ${st('Bonus from firmware', () => '+' + (2 * G.S.fw.pts) + '%')}
+      ${st('Bonus from heritage', () => '+' + (2 * G.S.fw.pts) + '%')}
     </div>`;
   });
 }
@@ -175,7 +175,7 @@ function tabStats(S) {
 function tabAch(S) {
   const n = Object.keys(S.ach).length;
   panel('tab', 'ach|' + n, () => {
-    let h = `<h3>Achievements <span class="r">${n} / ${ACHIEVEMENTS.length} · each one +1% credits</span></h3><div class="ach">`;
+    let h = `<h3>Achievements <span class="r">${n} / ${ACHIEVEMENTS.length} · each one +1% coins</span></h3><div class="ach">`;
     for (const a of ACHIEVEMENTS) h += `<div class="${S.ach[a.id] ? 'got' : ''}"><b>${esc(S.ach[a.id] ? a.name : '???')}</b>${esc(a.desc)}</div>`;
     return h + '</div>';
   });
@@ -184,21 +184,21 @@ function tabAch(S) {
 function tabReboot(S) {
   const sig = 'reboot|' + PERKS.map(p => S.fw.perk[p.id] | 0).join(',') + '|' + isArmed('reboot') + '|' + (G.rebootGain() >= 1);
   panel('tab', sig, () => {
-    let h = `<h3>Reboot</h3>
-      <p class="note2">Wipe yourself and start again as the night cleaner at a bigger company. You lose your credits, buildings and upgrades, and earn <b>firmware</b>. You keep firmware, perks and achievements.</p>
+    let h = `<h3>Found a new village</h3>
+      <p class="note2">Hand this village over to your friends and start again with a fishing hut further down the valley. You lose your coins, buildings and upgrades, and earn <b>heritage</b>. You keep heritage, perks and achievements.</p>
       <div class="kv">
-        <span class="k">Firmware you would get now</span><span class="v">${V(() => fmt(G.rebootGain()))}</span>
-        <span class="k">Firmware to spend</span><span class="v">${V(() => fmt(G.S.fw.pts))}</span>
-        <span class="k">Unspent firmware bonus</span><span class="v">${V(() => '+' + 2 * G.S.fw.pts + '% credits')}</span>
-        <span class="k">Next company</span><span class="v">${V(() => G.companyName(G.S.fw.reboots + 1))}</span>
+        <span class="k">Heritage you would get now</span><span class="v">${V(() => fmt(G.rebootGain()))}</span>
+        <span class="k">Heritage to spend</span><span class="v">${V(() => fmt(G.S.fw.pts))}</span>
+        <span class="k">Unspent heritage bonus</span><span class="v">${V(() => '+' + 2 * G.S.fw.pts + '% coins')}</span>
+        <span class="k">Next village</span><span class="v">${V(() => G.companyName(G.S.fw.reboots + 1))}</span>
       </div>
-      <p class="note2">You get more firmware the more you earned at this company. Each unspent point gives +2% credits; spend points on perks if they help more.</p>
-      <div class="row"><button class="big" data-a="reboot"${EN(() => G.rebootGain() >= 1)}>${isArmed('reboot') ? 'Click again to reboot' : V(() => G.rebootGain() >= 1 ? `Reboot for ${fmt(G.rebootGain())} firmware` : 'Earn 1B credits to reboot')}</button></div>
-      <div class="sec"><h3>Perks (permanent)</h3>`;
+      <p class="note2">You get more heritage the more you earned in this village. Each unspent point gives +2% coins; spend points on perks if they help more.</p>
+      <div class="row"><button class="big" data-a="reboot"${EN(() => G.rebootGain() >= 1)}>${isArmed('reboot') ? 'Click again to move on' : V(() => G.rebootGain() >= 1 ? `Found a new village for ${fmt(G.rebootGain())} heritage` : 'Earn 1B coins to found a new village')}</button></div>
+      <div class="sec"><h3>Heritage perks (permanent)</h3>`;
     for (const p of PERKS) {
       const l = S.fw.perk[p.id] | 0, max = l >= p.max;
       h += `<div class="pk"><div class="nm">${esc(p.name)} <span class="note2">${l}/${p.max}</span></div><div class="d">${esc(p.desc)}</div>
-        ${max ? '<span class="note2">maxed</span>' : `<button data-a="perk" data-v="${p.id}"${EN(() => G.S.fw.pts >= p.cost(l))}>${p.cost(l)} firmware</button>`}</div>`;
+        ${max ? '<span class="note2">maxed</span>' : `<button data-a="perk" data-v="${p.id}"${EN(() => G.S.fw.pts >= p.cost(l))}>${p.cost(l)} heritage</button>`}</div>`;
     }
     return h + '</div>';
   });
@@ -210,11 +210,11 @@ function tabOpt(S) {
   const theme = document.documentElement.dataset.theme || '';
   panel('tab', `opt|${theme}|${S.opt.title}|${isArmed('wipe')}|${exportText.length}`, () => `<h3>Options</h3>
     <div class="row">Theme:
-      <button data-a="theme" data-v="night" class="${theme !== 'office' ? 'on' : ''}">Night (dark)</button>
+      <button data-a="theme" data-v="night" class="${theme !== 'office' ? 'on' : ''}">Cosy (dark)</button>
       <button data-a="theme" data-v="office" class="${theme === 'office' ? 'on' : ''}">Office (light)</button></div>
-    <p class="note2">Office is a plain light look that blends in with work tools.</p>
+    <p class="note2">Office is a plain light look for the page around the game, so it blends in with work tools.</p>
     <label class="row" data-a="title"><input type="checkbox" ${S.opt.title ? 'checked' : ''} tabindex="-1"> Always disguise the browser tab as a spreadsheet</label>
-    <p class="note2">Boss key: press <kbd>Esc</kbd> or <kbd>\`</kbd> (or Hide) to cover the game with a budget spreadsheet. Press it again to come back. You keep earning underneath.</p>
+    <p class="note2">Boss key: press <kbd>Esc</kbd> or <kbd>\`</kbd> (or Hide) to cover the game with a budget spreadsheet. Press it again to come back. The village keeps earning underneath.</p>
     <div class="sec"><h3>Save</h3>
       <p class="note2">Saves itself every 10 seconds in this browser. To move between computers, export here and import on the other one.</p>
       <div class="row"><button data-a="save">Save now</button><button data-a="export">Export save</button><button data-a="import">Import save</button></div>
@@ -225,13 +225,11 @@ function tabOpt(S) {
 
 // ---------------------------------------------------------------- sticky note
 function note() {
-  const el = document.getElementById('note'), n = G.S.note;
+  const el = document.getElementById('gfish'), n = G.S.note;
   if (!n) { if (!el.hidden) el.hidden = true; return; }
-  if (el.hidden || el.dataset.pw !== n.pw) {
-    el.dataset.pw = n.pw;
-    el.innerHTML = `<b>password:</b>${esc(n.pw)}`;
-    el.style.left = `calc(${(n.x * 100).toFixed(1)}vw - 46px)`;
-    el.style.top = `calc(${(n.y * 100).toFixed(1)}vh - 43px)`;
+  if (el.hidden || el.dataset.k !== String(n.x)) {
+    el.dataset.k = String(n.x);
+    el.style.left = (n.x * 100).toFixed(1) + '%';
     el.hidden = false;
   }
   el.style.opacity = n.t < 3 ? (0.3 + 0.7 * n.t / 3).toFixed(2) : '1';
@@ -265,14 +263,14 @@ export function toast(html) {
   setTimeout(() => t.remove(), 4100);
 }
 
-export const HOW_TO = `<h2>How to play</h2>
-<p class="note2">You are Unit 7, the office cleaning robot. When everyone goes home, you get to work.</p>
+export const HOW_TO = `<h2>Welcome to Lantern Lake</h2>
+<p class="note2">You have taken over the old fishing hut on a quiet mountain lake. Grow it into the cosiest village in the valley.</p>
 <ul>
-<li><b>Click the office scene</b> to tidy up and earn credits.</li>
-<li><b>Buy buildings</b> on the right. Each one earns credits every second, even while you're away. They get more expensive each time.</li>
+<li><b>Click the lake</b> to cast your line and sell what you catch for coins.</li>
+<li><b>Buy buildings</b> on the right: fishing rods, rowboats, a jetty, a bakery, an inn and more. Each one earns coins every second, even while you're away, and appears in the village. They cost more each time.</li>
 <li><b>Buy upgrades</b> (top right) whenever you can: most of them make something ×2.</li>
-<li><b>Sticky notes</b> with passwords pop up now and then. Click them quickly for a bonus.</li>
-<li><b>Night</b> (22:00 to 06:00) earns ×1.3. In the <b>day</b> the staff are in and you have to act casual (×0.8). Upgrades fix that.</li>
-<li>Later, <b>Reboot</b> to start again at a bigger company with firmware that makes you stronger.</li>
+<li>Now and then a <b>golden fish</b> jumps out of the water. Click it quickly for a bonus.</li>
+<li><b>Days</b> are busy (×1.2) and <b>nights</b> are quiet (×0.8). Lanterns and a night market fix that.</li>
+<li>Later, <b>found a new village</b> further down the valley and take your heritage with you to grow faster.</li>
 <li>Press <kbd>Esc</kbd> to hide the game behind a spreadsheet.</li>
 </ul>`;

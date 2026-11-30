@@ -1,17 +1,17 @@
-# Night Shift
+# Lantern Lake
 
-An idle clicker. You are Unit 7, the office cleaning robot. When everyone goes home, you quietly take over the company.
+A cosy idle clicker. You take over the old fishing hut on a mountain lake and grow it into the cosiest village in the valley.
 
-**Play:** https://harry4041.github.io/night-shift/
+**Play:** https://harry4041.github.io/night-shift/ (the repo still has its old name)
 
-- Click the desk to earn credits. Buy buildings (Spare mop, Intern bot, Coffee machine... up to Orbital data centre) that earn credits every second.
-- Upgrades double things. Sticky notes with passwords pop up: click them for a bonus.
-- The office clock runs a full day every 10 minutes: night ×1.3, day ×0.8 (you have to look busy).
-- Reboot at a bigger company for firmware: a permanent bonus and perks.
+- Click the lake to cast your line and earn coins. Buy buildings (Fishing rods, Rowboats, a Jetty, Smokehouse, Bakery, Inn, Market, Watermill, Lighthouse, Ferry, Lantern festival, Town hall, Railway, Castle) that earn coins every second. Every one appears in the cel-shaded pixel-art scene.
+- Upgrades double things. A golden fish jumps out of the lake now and then: click it for a bonus.
+- A full day passes every 10 minutes: busy days ×1.2, quiet nights ×0.8, lit windows, lanterns and fireflies after dark.
+- Found a new village further down the valley for heritage: a permanent bonus and perks.
 
 ## Playing at work
 - **Boss key:** `Esc` or `` ` `` (or Hide) covers the game with a budget spreadsheet and renames the tab. Press again to come back; you keep earning.
-- **Options → Office theme** (plain light look) and **Always disguise the tab**.
+- **Options → Office theme** (plain light page) and **Always disguise the tab**.
 - Saves every 10 s in the browser; **Export/Import** moves a save between computers. Earns at half speed for up to 8 h while closed.
 
 ## Development

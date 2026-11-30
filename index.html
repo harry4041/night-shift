@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Night Shift</title>
-<link id="favicon" rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='3' width='12' height='10' rx='3' fill='%2390a4c8'/%3E%3Ccircle cx='6' cy='8' r='1.5' fill='%23182032'/%3E%3Ccircle cx='10' cy='8' r='1.5' fill='%23182032'/%3E%3C/svg%3E">
+<title>Lantern Lake</title>
+<link id="favicon" rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 8c3-4 7-4 10 0c-3 4-7 4-10 0z' fill='%23f2b84b'/%3E%3Cpath d='M12 8l3-3v6z' fill='%23e09a3a'/%3E%3Ccircle cx='5' cy='7.4' r='.9' fill='%23332'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&display=swap">
 <link rel="stylesheet" href="css/style.css">
@@ -12,20 +12,21 @@
 <body>
 <div id="app">
   <header id="top">
-    <span class="brand">Night Shift</span>
+    <span class="brand">Lantern Lake</span>
     <span id="company"></span>
     <span class="spacer"></span>
     <button class="ghost" data-a="help">How to play</button>
     <button class="ghost" data-a="hide" title="Boss key: press Esc or ` (backtick)">Hide <kbd>Esc</kbd></button>
   </header>
   <section id="stage">
-    <div id="scenewrap" data-a="click" title="Click to tidy">
+    <div id="scenewrap" data-a="click" title="Click to cast your line">
       <canvas id="scene"></canvas>
       <div id="bank" class="hud"></div>
       <div id="daybar" class="hud"></div>
       <div id="rhud" class="hud"></div>
       <div id="buffs"></div>
-      <div id="hint">Click to tidy</div>
+      <div id="hint">Click the lake to cast your line</div>
+      <div id="gfish" data-a="fish" hidden title="A golden fish! Click it"><i></i></div>
     </div>
   </section>
   <main>
@@ -39,7 +40,6 @@
     </section>
   </main>
 </div>
-<div id="note" hidden></div>
 <div id="toasts"></div>
 <div id="boss" hidden></div>
 <div id="modal" hidden></div>

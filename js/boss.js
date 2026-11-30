@@ -90,7 +90,7 @@ function select(el) {
 export function bossShown() { return !document.getElementById('boss').hidden; }
 
 export function setTabLook(disguise) {
-  document.title = disguise ? SHEET_TITLE : 'Night Shift';
+  document.title = disguise ? SHEET_TITLE : 'Lantern Lake';
   document.getElementById('favicon').href = disguise ? SHEET_ICON : GAME_ICON;
 }
 
