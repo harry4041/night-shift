@@ -1,9 +1,9 @@
 // Boot, main loop, input and saving.
-import * as G from './game.js';
-import { render, modal, pop, toast, arm, invalidate, setExport, esc, HOW_TO } from './ui.js';
-import { initScene, drawScene, clickFx, W, H } from './scene.js';
-import { FISH } from './data.js';
-import { initBoss, toggleBoss, bossShown, setTabLook } from './boss.js';
+import * as G from './game.js?v=5';
+import { render, modal, pop, toast, arm, invalidate, setExport, esc, HOW_TO } from './ui.js?v=5';
+import { initScene, drawScene, clickFx, W, H } from './scene.js?v=5';
+import { FISH } from './data.js?v=5';
+import { initBoss, toggleBoss, bossShown, setTabLook } from './boss.js?v=5';
 
 let store;
 try { store = window.localStorage; store.getItem('x'); } catch { store = { getItem: () => null, setItem: () => { } }; }

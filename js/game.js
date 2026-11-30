@@ -2,7 +2,7 @@
 import {
   BUILDINGS, COST_GROWTH, UPGRADES, NOTE_EFFECTS, NOTE_PASSWORDS, DAY_LEN, START_HOUR,
   PERKS, COMPANIES, ACHIEVEMENTS, CHAT, PEOPLE, FISH, BASKET_START, WALK_TIME,
-} from './data.js';
+} from './data.js?v=5';
 
 export const SAVE_KEY = 'lantern-lake-save-1';
 export let S = null;

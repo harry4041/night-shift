@@ -8,7 +8,8 @@ const URL = process.env.URL || 'http://localhost:8766/';
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   let fails = 0;
   const ok = (name, cond) => { if (!cond) fails++; console.log((cond ? 'ok   ' : 'FAIL ') + name); };
-  const G = fn => p.evaluate(`import('/js/game.js').then(G => (${fn})(G))`);
+  // the game loads its modules with a ?v= version; import the same address so we get the same module
+  const G = fn => p.evaluate(`import('/js/game.js?' + document.querySelector('script[type=module]').src.split('?')[1]).then(G => (${fn})(G))`);
   await p.goto(URL); await p.waitForTimeout(300);
   ok('first visit shows the welcome', (await p.textContent('#modal')).includes('Welcome to Lantern Lake'));
   await p.click('button[data-a=closeModal]');
