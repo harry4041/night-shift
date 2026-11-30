@@ -13,6 +13,8 @@ const URL = process.env.URL || 'http://localhost:8766/';
   await p.goto(URL); await p.waitForTimeout(300);
   ok('first visit shows the welcome', (await p.textContent('#modal')).includes('Welcome to Lantern Lake'));
   await p.click('button[data-a=closeModal]');
+  // no surprise big bites in the ordinary checks (the random roll never goes below 3%)
+  await G(G => { const r = Math.random; G.rng.r = () => 0.031 + r() * 0.969; });
   for (let i = 0; i < 15; i++) await p.click('#scenewrap', { position: { x: 600, y: 330 } });
   ok('casting fills the basket up to its size', await G(G => G.S.bag.n === 10 && G.S.bag.v >= 10 && G.S.st.clicks === 10 && G.S.c === 0));
   ok('a full basket shows the sell button pulsing', await p.isVisible('#bank .sellwrap.pulse'));
@@ -43,6 +45,15 @@ const URL = process.env.URL || 'http://localhost:8766/';
   const vanT = await G(G => { G.S.u.fork_van = true; G.S.bag = { n: 5, v: 50 }; G.goSell(); const r = G.click(); return { van: G.S.trip.van, cargo: G.S.trip.cargo, fished: !r.busy && G.S.bag.n > 0 }; });
   ok('van: keep fishing while it drives ' + JSON.stringify(vanT), vanT.van && vanT.cargo === 42.5 && vanT.fished);
   await G(G => { G.S.trip = null; delete G.S.u.fork_van; for (const id of ['bait1', 'hook1', 'luckr0', 'bait2', 'hook2', 'fork_net']) delete G.S.u[id]; G.S.bag = { n: 0, v: 0 }; });
+  // big bites: a roll of 0 starts a fight; tapping lands it; running out of time loses it
+  await G(G => { G.S.bag = { n: 0, v: 0 }; G.S.trip = null; const r = G.rng.r; let first = true; G.rng.r = () => (first ? (first = false, 0) : r()); });
+  await p.click('#scenewrap', { position: { x: 600, y: 330 } });
+  ok('a big bite starts a fight', await G(G => !!G.S.fight) && await p.isVisible('#reel'));
+  for (let i = 0; i < 30; i++) { await p.click('#scenewrap', { position: { x: 600, y: 330 } }); if (!(await G(G => !!G.S.fight))) break; }
+  ok('tapping lands the fish', await G(G => !G.S.fight && G.S.st.fightsWon === 1 && G.S.bag.n === 1 && G.S.bag.v > 0));
+  const lost = await G(G => { const r = G.rng.r; let first = true; G.rng.r = () => (first ? (first = false, 0) : r()); G.click(); const on = !!G.S.fight; G.tick(11); return { on, gone: !G.S.fight, won: G.S.st.fightsWon }; });
+  ok('waiting too long loses it ' + JSON.stringify(lost), lost.on && lost.gone && lost.won === 1);
+  await G(G => { G.S.bag = { n: 0, v: 0 }; });
   ok('fish log lists what was caught', (await G(G => Object.keys(G.S.caught).length)) >= 1);
   await p.click('button[data-a=tab][data-v=trophy]');
   ok('trophy wall tab shows plaques', (await p.textContent('#tab')).includes('Trophy wall') && (await p.locator('.plaque:not(.empty)').count()) >= 1);

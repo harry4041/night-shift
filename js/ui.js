@@ -1,11 +1,11 @@
 // DOM rendering. Panels are rebuilt only when their "signature" (what is shown)
 // changes; numbers and button states update in place every frame through
 // bindings, so nothing gets replaced under the mouse.
-import * as G from './game.js?v=8';
-import { BUILDINGS, UPGRADES, PERKS, ACHIEVEMENTS, FISH, BRANCHES, TREE } from './data.js?v=8';
+import * as G from './game.js?v=9';
+import { BUILDINGS, UPGRADES, PERKS, ACHIEVEMENTS, FISH, BRANCHES, TREE } from './data.js?v=9';
 
 const fmt = G.fmt;
-export const VERSION = '8 · the trophy wall';
+export const VERSION = '9 · big bites';
 export const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // ---------------------------------------------------------------- binding machinery
@@ -326,6 +326,25 @@ function note() {
     el.hidden = false;
   }
   el.style.opacity = n.t < 3 ? (0.3 + 0.7 * n.t / 3).toFixed(2) : '1';
+}
+
+// the big-bite panel: tension bar, timer, and a mystery fish
+export function updateReel() {
+  const el = document.getElementById('reel'), F = G.S.fight;
+  if (!F) { if (!el.hidden) { el.hidden = true; el.dataset.id = ''; } return; }
+  const f = FISH.find(x => x.id === F.id), idx = FISH.indexOf(f);
+  if (el.hidden || el.dataset.id !== F.id + F.max) {
+    el.dataset.id = F.id + F.max;
+    const hint = idx >= 12 ? 'Something ENORMOUS…' : idx >= 9 ? 'Something HUGE…' : idx >= 5 ? 'Something big…' : 'Something feisty…';
+    el.innerHTML = `<div class="rt">BIG BITE!</div><div class="rh">${hint} Tap fast to reel it in!</div>
+      <div class="rbar"><i></i><span class="rfish">🐟</span></div><div class="rtime"><i></i></div>`;
+    el.hidden = false;
+  }
+  const p = Math.max(0, Math.min(1, F.prog));
+  el.querySelector('.rbar i').style.width = (p * 100).toFixed(1) + '%';
+  el.querySelector('.rfish').style.left = (p * 100).toFixed(1) + '%';
+  el.querySelector('.rtime i').style.width = (F.t / F.max * 100).toFixed(1) + '%';
+  el.classList.toggle('danger', p < 0.2 || F.t < 2.5);
 }
 
 export function render() {

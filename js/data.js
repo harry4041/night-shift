@@ -43,6 +43,8 @@ export const FISH = [
   { id: 'serpent', name: 'The Lake Serpent', v: 2e6, w: 0.004, tier: 6, col: '#5fd0b0', kg: [200, 900], shape: 5.5, legend: true },
 ];
 export const BASKET_START = 10;
+// big bites: chance per cast before upgrades, time to land it, and how far one tap reels
+export const BIG_BITE = 0.03, FIGHT_TIME = 10, REEL_TAP = 0.09;
 // sizes: kg = min + (max-min)·r² (big ones are rare), 2% chance of a monster (+30%).
 // A fish's price scales with its weight against the average one, so the average is unchanged.
 export const MONSTER = 0.02;
@@ -73,6 +75,7 @@ export const BRANCHES = [
   { id: 'catch', name: 'Catching', icon: '🎣' },
   { id: 'carry', name: 'Carrying', icon: '🎒' },
   { id: 'sell', name: 'Selling', icon: '💰' },
+  { id: 'reel', name: 'Reeling', icon: '🎯' },
 ];
 const hooks = n => m => { m.hooks = Math.max(m.hooks, n); };
 const cap = n => m => { m.cap = Math.max(m.cap, n); };
@@ -146,6 +149,18 @@ const TREE_DEF = {
     N('val7', 'Royal warrant', '👑', 'Every fish you sell is worth ×3.', 1e16, val(3), S => S.b.castle >= 1, 'Own a Castle', 'By appointment to Her Majesty.'),
     N('cmac6', "Angler's instinct VII", '✨', 'Every cast also catches 1% of your coins per second in extra value.', 5e16, instinct, null, '', ''),
     N('cmac7', "Angler's instinct VIII", '✨', 'Every cast also catches 1% of your coins per second in extra value.', 5e18, instinct, null, '', ''),
+  ],
+  reel: [
+    N('reel1', 'Sturdy reel', '🎣', 'Big bites happen ×2 as often.', 300, m => { m.bigBite *= 2; }, S => S.st.fights >= 1, 'Have a big bite', 'Click, whirr, click.'),
+    N('reel2', 'Strong line', '🧶', 'Every tap reels ×1.5 as far.', 2e3, m => { m.reelPow *= 1.5; }, null, '', 'Won\'t snap. Probably.'),
+    N('reel3', 'Lucky float', '🔴', 'Big bites happen ×2 as often.', 2e4, m => { m.bigBite *= 2; }, null, '', 'Red and white, bobbing bright.'),
+    [N('fork_gentle', 'Gentle drag', '🪶', 'Hooked fish pull 40% weaker: easier fights.', 1e5, m => { m.pullMult *= 0.6; }, null, '', 'Let them tire themselves out.'),
+     N('fork_brawl', 'Brawler', '💪', 'Fish pull 30% harder, but landed fish are worth ×3 more.', 1e5, m => { m.pullMult *= 1.3; m.fightMult *= 3; }, null, '', 'You versus the lake.')],
+    N('reel4', 'Bell on the rod', '🔔', 'Big bites happen ×1.5 as often.', 5e5, m => { m.bigBite *= 1.5; }, null, '', 'Ding ding!'),
+    N('reel5', 'Fighting chair', '🪑', 'Every tap reels ×1.5 as far.', 5e6, m => { m.reelPow *= 1.5; }, null, '', 'Strapped in for the big one.'),
+    N('reel6', 'Sixth sense', '👁️', 'Big bites happen ×2 as often.', 5e8, m => { m.bigBite *= 2; }, null, '', 'You just know.'),
+    N('reel7', 'Trophy net', '🥅', 'Landed fish are even bigger, and monsters ×2 as likely.', 1e10, m => { m.fightSize = 1; }, null, '', 'Room for a whale.'),
+    N('reel8', 'Auto-reel', '⚙️', 'The reel winds itself in slowly during fights.', 1e12, m => { m.autoReel = 0.12; }, null, '', 'Clockwork and patience.'),
   ],
 };
 // flatten into UPGRADES: each node needs any node of the step before it in its branch
@@ -233,6 +248,7 @@ for (const b of BUILDINGS) OWN_AT.forEach((at, k) => A(`own_${b.id}_${at}`,
 [['Collector', 4], ['Naturalist', 8], ['Every fish in the lake', 14]].forEach(([n, x], k) => A(`spec${k}`, n, `Catch ${x} different kinds of fish.`, S => Object.keys(S.caught).length >= x));
 A('legend1', 'Old Whiskers', 'Catch the legendary catfish.', S => (S.caught.whiskers | 0) > 0);
 A('legend2', 'Here be serpents', 'Catch the Lake Serpent.', S => (S.caught.serpent | 0) > 0);
+[['Fish on!', 1], ['Wrestler', 25], ['Old man and the lake', 100]].forEach(([n, x], k) => A(`fight${k}`, n, `Reel in ${x} big bite${x > 1 ? 's' : ''}.`, S => S.st.fightsWonAll >= x));
 [['Something shiny', 1], ['Gold rush', 10], ['Fish whisperer', 50], ['King of the lake', 200]].forEach(([n, x], k) => A(`note${k}`, n, `Catch ${x} golden fish.`, S => S.st.notesAll >= x));
 [['First sunset', 1], ['Settled in', 10], ['Old-timer', 100]].forEach(([n, x], k) => A(`day${k}`, n, `Live through ${x} day${x > 1 ? 's' : ''}.`, S => S.st.daysAll >= x));
 [['New beginnings', 1], ['Village founder', 5], ['Dynasty', 10]].forEach(([n, x], k) => A(`reb${k}`, n, `Found ${x} new village${x > 1 ? 's' : ''}.`, S => S.fw.reboots >= x));

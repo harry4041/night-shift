@@ -1,10 +1,10 @@
 // Boot, main loop, input and saving.
-import * as G from './game.js?v=8';
-import { render, modal, pop, toast, arm, invalidate, setExport, esc, HOW_TO } from './ui.js?v=8';
-import { initScene, drawScene, clickFx, poof, W, H, STALL_X, FEET } from './scene.js?v=8';
-import { burst, fancyPop, salePop, banner, flash, shake, bump, confetti } from './fx.js?v=8';
-import { FISH, UPGRADES } from './data.js?v=8';
-import { initBoss, toggleBoss, bossShown, setTabLook } from './boss.js?v=8';
+import * as G from './game.js?v=9';
+import { render, modal, pop, toast, arm, invalidate, setExport, esc, HOW_TO, updateReel } from './ui.js?v=9';
+import { initScene, drawScene, clickFx, poof, fightFx, W, H, STALL_X, FEET } from './scene.js?v=9';
+import { burst, fancyPop, salePop, banner, flash, shake, bump, confetti } from './fx.js?v=9';
+import { FISH, UPGRADES } from './data.js?v=9';
+import { initBoss, toggleBoss, bossShown, setTabLook } from './boss.js?v=9';
 
 let store;
 try { store = window.localStorage; store.getItem('x'); } catch { store = { getItem: () => null, setItem: () => { } }; }
@@ -50,7 +50,7 @@ setInterval(() => {
   if (dt > 300) { G.catchUp(dt); return; }   // the computer slept: count it as time away
   while (dt > 0) { const d = Math.min(0.5, dt); G.tick(d); dt -= d; }
   while (G.newAch.length) { const a = G.newAch.shift(); toast(`🏆 <b>${esc(a.name)}</b> · ${esc(a.desc)} (+1% coins)`, 'achv'); }
-  while (G.events.length) showSale(G.events.shift());
+  while (G.events.length) { const ev = G.events.shift(); if (ev.type === 'sale') showSale(ev); else if (ev.type === 'fight') showFight(ev); }
 }, 100);
 
 let lastUi = 0;
@@ -58,7 +58,8 @@ function frame(t) {
   requestAnimationFrame(frame);
   if (bossShown() || document.hidden) return;
   drawScene(G.S);
-  if (t - lastUi > 80) { lastUi = t; render(); hint.style.display = G.S.st.clicks > 30 ? 'none' : ''; }
+  updateReel();
+  if (t - lastUi > 80) { lastUi = t; render(); hint.style.display = G.S.st.clicks > 30 || G.S.fight ? 'none' : ''; }
 }
 requestAnimationFrame(frame);
 
@@ -75,6 +76,9 @@ document.addEventListener('click', e => {
   switch (a) {
     case 'click': {
       const r = G.click();
+      if (r.fight) { fancyPop(e.clientX, e.clientY - 20, 'BIG BITE!', 'epic'); shake(wrap); flash('rgba(143,224,255,.25)'); fightFx(); break; }
+      if (r.reeling) { burst(e.clientX, e.clientY, { n: 3, chars: ['💦'], colors: ['#8fe0ff'], spread: 30, up: 20, size: 12, life: 500 }); break; }
+      if (r.landed || r.none) break;
       if (r.busy) { pop(e.clientX, e.clientY, 'Off at the fishmonger…', 'warn'); break; }
       if (r.full) { pop(e.clientX, e.clientY, 'Basket full! Go and sell', 'warn'); break; }
       const i = FISH.indexOf(r.best), tier = r.best.legend ? 'legend' : i >= 8 ? 'epic' : i >= 4 ? 'rare' : '';
@@ -158,4 +162,23 @@ function streak(x, y) {
   hot.n = now - hot.t < 700 ? hot.n + 1 : 1;
   hot.t = now;
   if (STREAK_AT.includes(hot.n)) { fancyPop(x, y - 40, `Hot streak ×${hot.n}!`, hot.n >= 50 ? 'epic' : 'rare'); burst(x, y - 30, { n: 8, chars: ['🔥'], colors: ['#ff8a4a'], spread: 50, up: 30 }); }
+}
+
+// a fight ended: landed it, or it got away
+function showFight(ev) {
+  if (document.hidden || bossShown()) return;
+  const r = wrap.getBoundingClientRect(), x = r.left + r.width * 0.47, y = r.top + r.height * 0.72;
+  if (!ev.win) {
+    fancyPop(x, y, 'It got away…', 'warn');
+    burst(x, y + 10, { n: 6, chars: ['💦'], colors: ['#8fe0ff'], spread: 40, up: 20 });
+    return;
+  }
+  const i = FISH.indexOf(ev.f), tier = ev.f.legend ? 'legend' : i >= 8 ? 'epic' : 'rare';
+  banner(`<small>${ev.monster ? 'MONSTER LANDED' : 'LANDED'}</small>${esc(ev.f.name)} · ${G.fmtKg(ev.kg)}`, ev.f.legend ? 'legend' : '');
+  confetti(x, y - 20, true);
+  if (tier !== 'rare') flash();
+  shake(document.getElementById('stage'), ev.f.legend || ev.monster);
+  fancyPop(x, y - 30, '+' + G.fmt(ev.v) + ' in the basket', tier);
+  if (ev.first) toast(`<span class="nf" style="background:${ev.f.col}"></span><b>NEW FISH: ${esc(ev.f.name)}</b> · landed in a fight!`, 'newfish');
+  else if (ev.record) toast(`🏆 <b>New record: ${esc(ev.f.name)} ${G.fmtKg(ev.kg)}</b> · trophy wall bonus now +${Math.round(G.wallBonus() * 100)}%`, 'gold');
 }

@@ -3,7 +3,7 @@
 // crisp pixels. Style rules: flat colour areas in 2-3 tones (light from the upper
 // left), dark outlines around objects, no noisy speckle, warm cosy palette.
 // Purely decorative: reads the state, never changes it.
-import { DAY_LEN, START_HOUR } from './data.js?v=8';
+import { DAY_LEN, START_HOUR } from './data.js?v=9';
 
 export const W = 384, H = 168;
 export const HZ = 118;   // water line
@@ -16,6 +16,8 @@ let parts = [], walkers = [], clouds = [], lanterns = [];
 let rods = [], you = { tx: 0, ty: 0 }, lightBeam = null, dtNow = 0.016;
 const cast = { t: 0, bx: 0, by: 0, st: 0, style: '' };
 export const HOME_X = 72, STALL_X = 256;
+const FIGHT_X = 170, FIGHT_Y = HZ + 22;
+let fightCol = '#c9d4dc';
 let rings = [];
 let arcs = [];
 
@@ -471,9 +473,15 @@ function drawLand(S, p) {
     sprite(lg, yx, FEET - 6, ['.hhh.', '.sss.', 'cccc.', 'cccc.', '.l.l.', '.l.l.'], YOU);
     R(lg, yx, FEET - 7, 5, 1, '#e8b84a');
     if (gear.pack) R(lg, yx - 1, FEET - 4, 2, 3, '#7a5240');
-    for (let k = 0; k < 8; k++) R(lg, yx + 4 + k, FEET - 4 - k - (flick && k > 3 ? 2 : 0), 1, 1, k > 5 ? gear.tip : gear.rod);
+    if (S.fight) {
+      const shakeY = Math.round(Math.sin(time * 30));
+      for (let k = 0; k < 9; k++) R(lg, yx + 4 + k, FEET - 4 - Math.round(k * 0.9 - k * k * 0.07) + (k > 5 ? shakeY : 0), 1, 1, k > 6 ? gear.tip : gear.rod);
+      you = { tx: yx + 13, ty: FEET - 6 + shakeY };
+    } else {
+      for (let k = 0; k < 8; k++) R(lg, yx + 4 + k, FEET - 4 - k - (flick && k > 3 ? 2 : 0), 1, 1, k > 5 ? gear.tip : gear.rod);
+      you = { tx: yx + 12, ty: FEET - 12 - flick * 2 };
+    }
     if (gear.glow) light(yx + 10, FEET - 12, 2, 2, '#ffe27a', true, 6);
-    you = { tx: yx + 12, ty: FEET - 12 - flick * 2 };
     carrier(lg, yx - 9, FEET, gear, S.bag.n, 1);
   }
   if (T) {
@@ -592,6 +600,19 @@ export function drawScene(S) {
   }
   // fishing lines and bobbers
   for (const [x1, y1, x2, y2] of rods) { line(g, x1, y1, x2, y2, 'rgba(255,255,255,.55)'); R(g, x2, y2 + Math.round(Math.sin(time * 2 + x2)), 1, 2, '#e0574b'); }
+  if (S.fight) {
+    cast.bx = 0;
+    const fx = FIGHT_X + Math.sin(time * 1.7) * 18 + Math.sin(time * 5.3) * 4, fy = FIGHT_Y + Math.sin(time * 2.3) * 3;
+    taut(g, you.tx, you.ty, fx, fy);
+    if (Math.random() < 0.6) parts.push({ x: fx + (Math.random() - 0.5) * 8, y: fy, vx: (Math.random() - 0.5) * 30, vy: -10 - Math.random() * 18, life: 0.5, col: '#e6fbff', water: 1 });
+    if (Math.random() < 0.08) rings.push({ x: fx, y: fy + 2, t: 0, dur: 0.9, max: 12, flat: 0.3, col: '#e6fbff', a: 0.8 });
+    // now and then it leaps out of the water
+    const leap = (time % 2.6) / 2.6;
+    if (leap < 0.25) {
+      const k = leap / 0.25, lx = fx + (k - 0.5) * 16, ly = fy - Math.sin(k * Math.PI) * 14;
+      R(g, lx - 4, ly - 2, 9, 4, '#2b1d2a'); R(g, lx - 3, ly - 1, 7, 2, fightCol); R(g, lx + 4, ly - 3, 2, 6, '#2b1d2a');
+    }
+  }
   if (cast.bx) { const by = cast.by + Math.round(Math.sin(time * 3)); line(g, you.tx, you.ty, cast.bx, by, 'rgba(255,255,255,.6)'); R(g, cast.bx, by, 2, 2, '#e0574b'); R(g, cast.bx, by, 2, 1, '#fff6e8'); }
   if (cast.st > 0 && cast.bx) {
     cast.st -= dt;
@@ -648,4 +669,17 @@ export function poof(id, big = false) {
     const a = Math.random() * Math.PI * 2, sp = 10 + Math.random() * 25;
     parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 10, life: 0.9, col: ['#fff3b0', '#ffd24a', '#ffffff', '#9fd05a'][i % 4], big: i % 3 === 0 });
   }
+}
+
+// a big bite starts: a big splash where the fish is
+export function fightFx() {
+  fightCol = '#8fb8c8';
+  rings.push({ x: FIGHT_X, y: FIGHT_Y + 2, t: 0, dur: 1.2, max: 30, flat: 0.3, col: '#ffffff', a: 1 });
+  for (let i = 0; i < 24; i++) parts.push({ x: FIGHT_X + (Math.random() - 0.5) * 10, y: FIGHT_Y, vx: (Math.random() - 0.5) * 50, vy: -15 - Math.random() * 30, life: 0.8, col: '#e6fbff', water: 1, big: i % 4 === 0 });
+}
+// a tight, nearly straight fishing line
+function taut(c, x1, y1, x2, y2) {
+  const n = Math.max(1, Math.abs(x2 - x1), Math.abs(y2 - y1));
+  c.fillStyle = 'rgba(255,255,255,.8)';
+  for (let i = 0; i <= n; i++) { const t = i / n; c.fillRect(Math.round(x1 + (x2 - x1) * t), Math.round(y1 + (y2 - y1) * t + Math.sin(t * Math.PI) * 1.2), 1, 1); }
 }

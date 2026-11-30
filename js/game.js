@@ -1,8 +1,8 @@
 // State and rules. No DOM here, so tools/sim.mjs can run it in Node.
 import {
   BUILDINGS, COST_GROWTH, UPGRADES, NOTE_EFFECTS, NOTE_PASSWORDS, DAY_LEN, START_HOUR,
-  PERKS, COMPANIES, ACHIEVEMENTS, CHAT, PEOPLE, FISH, BASKET_START, WALK_TIME, MONSTER, TROPHY_BONUS,
-} from './data.js?v=8';
+  PERKS, COMPANIES, ACHIEVEMENTS, CHAT, PEOPLE, FISH, BASKET_START, WALK_TIME, MONSTER, TROPHY_BONUS, BIG_BITE, FIGHT_TIME, REEL_TAP,
+} from './data.js?v=9';
 
 export const SAVE_KEY = 'lantern-lake-save-1';
 export let S = null;
@@ -36,9 +36,9 @@ export function fresh(carry) {
     c: 0,
     b: Object.fromEntries(BUILDINGS.map(b => [b.id, 0])),
     u: {}, buffs: [], note: null, noteT: 75,
-    bag: { n: 0, v: 0 }, trip: null, caught: {}, lastCatch: null, rec: {},
+    bag: { n: 0, v: 0 }, trip: null, caught: {}, lastCatch: null, rec: {}, fight: null,
     clock: 0,
-    st: { earned: 0, clicks: 0, clickEarned: 0, notes: 0, days: 0, cpsBest: 0, time: 0, clicksAll: 0, notesAll: 0, daysAll: 0, earnedAll: 0, fish: 0, fishAll: 0, trips: 0, tripsAll: 0, bestFish: 0 },
+    st: { earned: 0, clicks: 0, clickEarned: 0, notes: 0, days: 0, cpsBest: 0, time: 0, clicksAll: 0, notesAll: 0, daysAll: 0, earnedAll: 0, fish: 0, fishAll: 0, trips: 0, tripsAll: 0, bestFish: 0, fights: 0, fightsWon: 0, fightsWonAll: 0 },
     ach: {},
     chat: [], chatSeen: {}, chatT: 8,
     fw: { pts: 0, total: 0, reboots: 0, perk: {} },
@@ -46,7 +46,7 @@ export function fresh(carry) {
   };
   if (carry) {
     x.fw = carry.fw; x.ach = carry.ach; x.opt = carry.opt; x.caught = carry.caught || {}; x.rec = carry.rec || {};
-    for (const k of ['clicksAll', 'notesAll', 'daysAll', 'earnedAll', 'fishAll', 'tripsAll', 'bestFish']) x.st[k] = carry.st[k] || 0;
+    for (const k of ['clicksAll', 'notesAll', 'daysAll', 'earnedAll', 'fishAll', 'tripsAll', 'bestFish', 'fightsWonAll']) x.st[k] = carry.st[k] || 0;
   }
   const pk = x.fw.perk;
   if (pk.quick) { x.b.rod = 10; x.b.boat = 5; }
@@ -71,6 +71,7 @@ export function mods() {
     offline: 0.5, offlineCap: 28800, buff: 1, clickBuff: 1,
     hooks: 1, cap: BASKET_START, tier: 0, luck: 1, fishVal: 1, walk: 1, autoSell: false,
     hookMult: 1, trophy: 1, sellTime: 0, regular: false, nightFish: 1, van: false,
+    bigBite: 1, reelPow: 1, pullMult: 1, fightMult: 2, fightSize: 0, autoReel: 0,
   };
   for (const u of UPGRADES) if (S.u[u.id]) u.fx(m);
   for (const p of PERKS) { const l = S.fw.perk[p.id] | 0; if (l && p.fx) p.fx(m, l); }
@@ -118,6 +119,55 @@ export function rollKg(f) {
 }
 export const fmtKg = kg => kg < 1 ? Math.round(kg * 1000) + ' g' : kg < 10 ? kg.toFixed(2) + ' kg' : kg < 100 ? kg.toFixed(1) + ' kg' : Math.round(kg) + ' kg';
 export const newRecords = [];
+
+// ---------------------------------------------------------------- big bites (reeling mini-game)
+export const bigBiteChance = (m = mods()) => Math.min(0.35, BIG_BITE * m.bigBite);
+function startFight(m) {
+  const pool = fishPool(m).slice(-4);
+  // big bites are one of the four rarest kinds that can bite, leaning rare
+  const ws = pool.map(p => p.w ** 0.35), tot = ws.reduce((a, w) => a + w, 0);
+  let r = rng.r() * tot, i = 0;
+  while (i < pool.length - 1 && (r -= ws[i]) >= 0) i++;
+  const f = pool[i].f, idx = FISH.indexOf(f);
+  const lo = m.fightSize ? 0.75 : 0.55, roll = lo + (1 - lo) * rng.r();
+  let kg = f.kg[0] + (f.kg[1] - f.kg[0]) * roll;
+  if (rng.r() < (m.fightSize ? 0.16 : 0.08)) kg *= 1 + 0.3 * rng.r();
+  S.fight = { id: f.id, kg, prog: 0.35, t: FIGHT_TIME, max: FIGHT_TIME, pull: (0.1 + 0.24 * idx / (FISH.length - 1)) * m.pullMult, taps: 0 };
+  S.st.fights++;
+  S.st.clicks++; S.st.clicksAll++;
+  return { fight: true, f };
+}
+// one tap while a fish is on the line
+export function reel() {
+  const F = S.fight;
+  if (!F) return { none: true };
+  F.prog = Math.min(1, F.prog + REEL_TAP * mods().reelPow);
+  F.taps++;
+  if (F.prog >= 1) return endFight(true);
+  return { reeling: true, prog: F.prog };
+}
+function fightTick(dt) {
+  const F = S.fight, m = mods();
+  F.prog -= (F.pull - m.autoReel) * dt;
+  F.t -= dt;
+  if (F.prog >= 1) endFight(true);
+  else if (F.prog <= 0 || F.t <= 0) endFight(false);
+}
+function endFight(win) {
+  const F = S.fight, f = FISH.find(x => x.id === F.id);
+  S.fight = null;
+  if (!win) { events.push({ type: 'fight', win: false, f }); return { lost: true, f }; }
+  const m = mods(), v = fishValue(f, m) * F.kg / f.mean * m.fightMult;
+  S.bag.n += 1; S.bag.v += v;
+  S.caught[f.id] = (S.caught[f.id] | 0) + 1;
+  if (FISH.indexOf(f) > S.st.bestFish) S.st.bestFish = FISH.indexOf(f);
+  S.st.fish++; S.st.fishAll++; S.st.fightsWon++; S.st.fightsWonAll++;
+  const old = S.rec[f.id];
+  const record = !old || F.kg > old.kg;
+  if (record) S.rec[f.id] = { kg: F.kg, day: S.st.daysAll + 1, village: companyName() };
+  events.push({ type: 'fight', win: true, f, kg: F.kg, v, record: record && !!old, first: !old, monster: F.kg > f.kg[1] });
+  return { landed: true, f, kg: F.kg, v };
+}
 export const hooksOf = m => Math.max(1, Math.floor(m.hooks * m.hookMult));
 // average value of one cast, for display
 export function clickValue(m = mods()) {
@@ -191,6 +241,7 @@ export function tick(dt) {
   if (before < 6 && after >= 6) { S.st.days++; S.st.daysAll++; }
 
   if (S.trip) tripTick(dt);
+  if (S.fight) fightTick(dt);
 
   // buffs
   for (const b of S.buffs) b.t -= dt;
@@ -234,8 +285,10 @@ export const newFish = [];
 export function click() {
   const m = mods();
   if (S.trip && !S.trip.van) return { busy: true };
+  if (S.fight) return reel();
   const space = m.cap - S.bag.n;
   if (space <= 0) return { full: true };
+  if (rng.r() < bigBiteChance(m)) return startFight(m);
   const pool = fishPool(m), tot = pool.reduce((a, p) => a + p.w, 0);
   const n = Math.min(hooksOf(m), space), got = [], kgs = [];
   let value = 0;
@@ -268,7 +321,7 @@ export function click() {
 // walk to the fishmonger: go, sell, come back
 // with the Fishmonger's van the catch goes into the van straight away and you keep fishing
 export function goSell() {
-  if (S.trip || S.bag.n <= 0) return false;
+  if (S.trip || S.fight || S.bag.n <= 0) return false;
   const m = mods(), w = walkTime(m);
   S.trip = { phase: 'go', t: w, len: w, van: !!m.van, cargo: S.bag.v * (m.van ? 0.85 : 1) };
   S.bag = { n: 0, v: 0 };
@@ -359,7 +412,7 @@ export function catchUp(seconds) {
   const nights = Math.floor(s / DAY_LEN);
   S.st.days += nights; S.st.daysAll += nights;
   S.clock = (S.clock + s) % DAY_LEN;
-  S.buffs = []; S.note = null;
+  S.buffs = []; S.note = null; S.fight = null;
   if (S.trip) { if (S.trip.phase === 'go') pay(S.trip.cargo || 0, 'away'); S.trip = null; }
   return { away: seconds, counted: s, gain: g, rate: m.offline };
 }
@@ -397,6 +450,7 @@ export function sanitize(x) {
   for (const u of UPGRADES) if (u.fork && s.u[u.id]) { const other = u.fork.split('|').find(id => id !== u.id); if (s.u[other]) delete s.u[other]; }
   for (const k of Object.keys(s.caught)) if (!FISH.find(f => f.id === k)) delete s.caught[k]; else s.caught[k] = Math.max(0, Math.floor(s.caught[k]));
   s.lastCatch = null;
+  s.fight = null;
   s.rec = x && x.rec && typeof x.rec === 'object' && !Array.isArray(x.rec) ? Object.fromEntries(Object.entries(x.rec).filter(([k]) => FISH.some(f => f.id === k))) : {};
   for (const k of Object.keys(s.rec)) { const r = s.rec[k], f = FISH.find(x => x.id === k); if (!f || !r || typeof r !== 'object' || !(r.kg > 0) || r.kg > f.kg[1] * 1.31) delete s.rec[k]; else s.rec[k] = { kg: +r.kg, day: Math.max(1, Math.floor(+r.day || 1)), village: typeof r.village === 'string' ? r.village.slice(0, 40) : '' }; }
   s.chat = s.chat.filter(c => c && typeof c.text === 'string' && typeof c.p === 'string').slice(0, 40).map(c => ({ t: String(c.t || ''), p: c.p, text: c.text }));
