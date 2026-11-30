@@ -1,10 +1,10 @@
 // Boot, main loop, input and saving.
-import * as G from './game.js?v=11';
-import { render, modal, pop, toast, arm, invalidate, setExport, esc, HOW_TO, updateReel, flipWall } from './ui.js?v=11';
-import { initScene, drawScene, clickFx, poof, fightFx, W, H, STALL_X, FEET } from './scene.js?v=11';
-import { burst, fancyPop, salePop, banner, flash, shake, bump, confetti } from './fx.js?v=11';
-import { FISH, UPGRADES } from './data.js?v=11';
-import { initBoss, toggleBoss, bossShown, setTabLook } from './boss.js?v=11';
+import * as G from './game.js?v=12';
+import { render, modal, pop, toast, arm, invalidate, setExport, esc, HOW_TO, updateReel, flipWall } from './ui.js?v=12';
+import { initScene, drawScene, clickFx, poof, fightFx, W, H, STALL_X, FEET } from './scene.js?v=12';
+import { burst, fancyPop, salePop, banner, flash, shake, bump, confetti } from './fx.js?v=12';
+import { FISH, UPGRADES } from './data.js?v=12';
+import { initBoss, toggleBoss, bossShown, setTabLook } from './boss.js?v=12';
 
 let store;
 try { store = window.localStorage; store.getItem('x'); } catch { store = { getItem: () => null, setItem: () => { } }; }

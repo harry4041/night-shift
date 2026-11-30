@@ -46,8 +46,8 @@ export const BASKET_START = 10;
 // variants: any fish can come up shiny or golden; worth more, collected on the trophy wall
 export const VARIANTS = [
   { id: 'normal', name: 'Normal', icon: '🐟', mult: 1, chance: 0 },
-  { id: 'shiny', name: 'Shiny', icon: '✨', mult: 5, chance: 0.01, col: '#9fe8ff' },
-  { id: 'golden', name: 'Golden', icon: '👑', mult: 25, chance: 0.001, col: '#ffd24a' },
+  { id: 'shiny', name: 'Shiny', icon: '✨', mult: 5, chance: 1 / 2000, col: '#9fe8ff' },
+  { id: 'golden', name: 'Golden', icon: '👑', mult: 25, chance: 1 / 25000, col: '#ffd24a' },
 ];
 export const FIGHT_VARIANT_BOOST = 3; // big bites are 3x as likely to be shiny or golden
 // big bites: chance per cast before upgrades, time to land it, and how far one tap reels
@@ -171,14 +171,14 @@ const TREE_DEF = {
     N('reel8', 'Auto-reel', '⚙️', 'The reel winds itself in slowly during fights.', 1e12, m => { m.autoReel = 0.12; }, null, '', 'Clockwork and patience.'),
   ],
   shine: [
-    N('shine1', 'Magpie eye', '👀', 'Shiny fish turn up ×2 as often.', 5e3, m => { m.shiny *= 2; }, S => S.st.fishAll >= 100, 'Catch 100 fish', 'Ooh, sparkly.'),
-    N('shine2', 'Gold dust bait', '🪙', 'Golden fish turn up ×2 as often.', 5e4, m => { m.golden *= 2; }, null, '', 'Expensive to make, but worth it.'),
-    N('shine3', 'Rainbow lure', '🌈', 'Shiny fish turn up ×2 as often.', 1e6, m => { m.shiny *= 2; }, null, '', 'Every colour at once.'),
-    [N('fork_glitter', 'Glitter', '💎', 'Shiny fish turn up ×3 as often.', 5e7, m => { m.shiny *= 3; }, null, '', 'Pretty things come in threes.'),
-     N('fork_treasure', 'Treasure hunter', '🗝️', 'Golden fish turn up ×3 as often.', 5e7, m => { m.golden *= 3; }, null, '', 'X marks the spot.')],
-    N('shine4', 'Prism', '🔷', 'Shiny fish turn up ×2 as often.', 1e9, m => { m.shiny *= 2; }, null, '', ''),
-    N('shine5', 'Midas touch', '👑', 'Golden fish turn up ×2 as often.', 1e11, m => { m.golden *= 2; }, null, '', 'Careful what you wish for.'),
-    N('shine6', "Collector's eye", '🧐', 'Shiny and golden fish both turn up ×1.5 as often.', 1e13, m => { m.shiny *= 1.5; m.golden *= 1.5; }, null, '', 'You know exactly what to look for.'),
+    N('shine1', 'Magpie eye', '👀', 'Shiny fish turn up ×1.5 as often.', 5e3, m => { m.shiny *= 1.5; }, S => S.st.fishAll >= 100, 'Catch 100 fish', 'Ooh, sparkly.'),
+    N('shine2', 'Gold dust bait', '🪙', 'Golden fish turn up ×1.5 as often.', 5e4, m => { m.golden *= 1.5; }, null, '', 'Expensive to make, but worth it.'),
+    N('shine3', 'Rainbow lure', '🌈', 'Shiny fish turn up ×1.5 as often.', 1e6, m => { m.shiny *= 1.5; }, null, '', 'Every colour at once.'),
+    [N('fork_glitter', 'Glitter', '💎', 'Shiny fish turn up ×2 as often.', 5e7, m => { m.shiny *= 2; }, null, '', 'Pretty things come in threes.'),
+     N('fork_treasure', 'Treasure hunter', '🗝️', 'Golden fish turn up ×2 as often.', 5e7, m => { m.golden *= 2; }, null, '', 'X marks the spot.')],
+    N('shine4', 'Prism', '🔷', 'Shiny fish turn up ×1.5 as often.', 1e9, m => { m.shiny *= 1.5; }, null, '', ''),
+    N('shine5', 'Midas touch', '👑', 'Golden fish turn up ×1.5 as often.', 1e11, m => { m.golden *= 1.5; }, null, '', 'Careful what you wish for.'),
+    N('shine6', "Collector's eye", '🧐', 'Shiny and golden fish both turn up ×1.25 as often.', 1e13, m => { m.shiny *= 1.25; m.golden *= 1.25; }, null, '', 'You know exactly what to look for.'),
   ],
 };
 // flatten into UPGRADES: each node needs any node of the step before it in its branch

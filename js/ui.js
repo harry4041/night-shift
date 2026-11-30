@@ -1,12 +1,12 @@
 // DOM rendering. Panels are rebuilt only when their "signature" (what is shown)
 // changes; numbers and button states update in place every frame through
 // bindings, so nothing gets replaced under the mouse.
-import * as G from './game.js?v=11';
-import { BUILDINGS, UPGRADES, PERKS, ACHIEVEMENTS, FISH, BRANCHES, TREE, VARIANTS } from './data.js?v=11';
-import { fishArt } from './fishart.js?v=11';
+import * as G from './game.js?v=12';
+import { BUILDINGS, UPGRADES, PERKS, ACHIEVEMENTS, FISH, BRANCHES, TREE, VARIANTS } from './data.js?v=12';
+import { fishArt } from './fishart.js?v=12';
 
 const fmt = G.fmt;
-export const VERSION = '11 · slower, steadier progress';
+export const VERSION = '12 · rarer shinies';
 export const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // ---------------------------------------------------------------- binding machinery
@@ -225,7 +225,7 @@ function tabTrophy(S) {
     const have = FISH.filter(f => S.rec[f.id]).length;
     const sets = FISH.reduce((a, f) => a + VARIANTS.filter((v, k) => hasVariant(S, f, k)).length, 0);
     let h = `<h3>Trophy wall <span class="r">${have} / ${FISH.length} species · ${sets} / ${FISH.length * 3} versions · ${V(() => '+' + Math.round(G.wallBonus() * 100) + '% fish value')}</span></h3>
-      <p class="note2">Your biggest of each kind is mounted here, and every trophy makes <b>all</b> your fish worth more (up to +${Math.round(5 * 1.3)}% for a monster). Any fish can also come up ✨ <b>shiny</b> (×5 value) or 👑 <b>golden</b> (×25): use the arrows on a plaque to flick through the versions you have and the ones still missing.</p><div class="wall">`;
+      <p class="note2">Your biggest of each kind is mounted here, and every trophy makes <b>all</b> your fish worth more (up to +${Math.round(5 * 1.3)}% for a monster). Any fish can also come up ✨ <b>shiny</b> (×5 value, very rare) or 👑 <b>golden</b> (×25, extremely rare): use the arrows on a plaque to flick through the versions you have and the ones still missing.</p><div class="wall">`;
     for (const f of FISH) {
       const k = wallView[f.id] | 0, vr = VARIANTS[k], got = hasVariant(S, f, k), known = (S.caught[f.id] | 0) > 0, r = S.rec[f.id];
       const biting = M && f.tier <= M.tier;

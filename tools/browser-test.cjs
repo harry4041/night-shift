@@ -96,7 +96,7 @@ const URL = process.env.URL || 'http://localhost:8766/';
   const vt = await G(G => {
     const m = G.mods(), r = G.rng.r;
     G.rng.r = () => 0; const a = G.rollVariant(m).id;
-    G.rng.r = () => 0.005; const b = G.rollVariant(m).id;
+    G.rng.r = () => 0.0002; const b = G.rollVariant(m).id;
     G.rng.r = () => 0.5; const c = G.rollVariant(m).id;
     G.rng.r = r;
     G.S.caught.trout = (G.S.caught.trout | 0) + 1; G.S.rec.trout = G.S.rec.trout || { kg: 2, day: 1, village: 'x' };
