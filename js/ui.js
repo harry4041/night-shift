@@ -1,11 +1,11 @@
 // DOM rendering. Panels are rebuilt only when their "signature" (what is shown)
 // changes; numbers and button states update in place every frame through
 // bindings, so nothing gets replaced under the mouse.
-import * as G from './game.js?v=6';
-import { BUILDINGS, UPGRADES, PERKS, ACHIEVEMENTS, FISH, BRANCHES, TREE } from './data.js?v=6';
+import * as G from './game.js?v=7';
+import { BUILDINGS, UPGRADES, PERKS, ACHIEVEMENTS, FISH, BRANCHES, TREE } from './data.js?v=7';
 
 const fmt = G.fmt;
-export const VERSION = '6 · the tackle tree';
+export const VERSION = '7 · pizazz';
 export const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // ---------------------------------------------------------------- binding machinery
@@ -64,6 +64,15 @@ function nextThing() {
   return c > 0 ? `Next: ${best.name} in ${G.fmtTime((best.cost - S.c) / c)}` : `Next: ${best.name} (${fmt(best.cost)})`;
 }
 
+// the coin counter rolls up to its new value instead of jumping
+let shownC;
+function rolledCoins() {
+  const c = G.S.c;
+  if (shownC === undefined || c < shownC || !Number.isFinite(shownC)) shownC = c;
+  else shownC += (c - shownC) * 0.28;
+  if (c - shownC <= Math.max(0.5, c * 1e-4)) shownC = c;
+  return fmt(shownC);
+}
 function tripText() {
   const T = G.S.trip;
   if (!T) return G.S.bag.n ? 'Sell at the fishmonger' : 'Catch some fish first';
@@ -73,7 +82,7 @@ function tripText() {
   return `Walking home… ${Math.ceil(T.t)}s`;
 }
 function bank() {
-  panel('bank', 'b', () => `<div class="board"><div class="credits">${V(() => fmt(G.S.c))} <small>coins</small></div>
+  panel('bank', 'b', () => `<div class="board"><div class="credits">${V(rolledCoins)} <small>coins</small></div>
     <div class="cps">${V(() => fmt(G.cps(M)) + ' per second')} <span class="mult"${CL(() => M.time * M.buff < 1, 'low')}>${V(() => { const x = M.time * M.buff; return x === 1 ? '' : '×' + +x.toFixed(2); })}</span></div>
     <div class="next">${V(nextThing)}</div>
     <div class="basket">🧺 <span${CL(() => G.S.bag.n >= M.cap, 'full')}>${V(() => `${fmt(G.S.bag.n)} / ${fmt(M.cap)} fish`)}</span> ${V(() => G.S.bag.n ? '· worth ' + fmt(G.S.bag.v) : '')}</div>
@@ -325,10 +334,10 @@ export function pop(x, y, text, cls = '') {
   document.body.appendChild(s);
   setTimeout(() => s.remove(), 900);
 }
-export function toast(html) {
+export function toast(html, cls = '') {
   const box = document.getElementById('toasts');
   const t = document.createElement('div');
-  t.className = 'toast'; t.innerHTML = html;
+  t.className = 'toast ' + cls; t.innerHTML = html;
   box.appendChild(t);
   while (box.children.length > 4) box.firstChild.remove();
   setTimeout(() => t.remove(), 4100);

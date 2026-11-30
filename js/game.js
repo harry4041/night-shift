@@ -2,7 +2,7 @@
 import {
   BUILDINGS, COST_GROWTH, UPGRADES, NOTE_EFFECTS, NOTE_PASSWORDS, DAY_LEN, START_HOUR,
   PERKS, COMPANIES, ACHIEVEMENTS, CHAT, PEOPLE, FISH, BASKET_START, WALK_TIME,
-} from './data.js?v=6';
+} from './data.js?v=7';
 
 export const SAVE_KEY = 'lantern-lake-save-1';
 export let S = null;
@@ -241,7 +241,7 @@ export function click() {
   S.st.clicks++; S.st.clicksAll++; S.st.fish += n; S.st.fishAll += n;
   const best = got.reduce((a, f) => (FISH.indexOf(f) > FISH.indexOf(a) ? f : a), got[0]);
   S.lastCatch = { id: best.id, n, t: S.st.time };
-  if (m.autoSell && S.bag.n >= m.cap) { const v = S.bag.v * 0.9; S.bag = { n: 0, v: 0 }; pay(v); }
+  if (m.autoSell && S.bag.n >= m.cap) { const v = S.bag.v * 0.9; S.bag = { n: 0, v: 0 }; pay(v, 'auto'); }
   return { fish: got, best, value, n };
 }
 // walk to the fishmonger: go, sell, come back
@@ -253,9 +253,12 @@ export function goSell() {
   S.bag = { n: 0, v: 0 };
   return true;
 }
-function pay(v) {
+// sales are reported to the UI through `events` so it can show them off
+export const events = [];
+function pay(v, how = 'trip') {
   earn(v); S.st.clickEarned += v;
   S.st.trips++; S.st.tripsAll++;
+  events.push({ type: 'sale', v, how });
   return v;
 }
 export let lastSale = 0;
@@ -263,7 +266,7 @@ function tripTick(dt) {
   const T = S.trip;
   T.t -= dt;
   if (T.t > 0) return;
-  if (T.phase === 'go') { lastSale = pay(T.cargo || 0); T.cargo = 0; T.phase = 'sell'; T.t = 0.8 + mods().sellTime; T.len = T.t; T.sold = lastSale; }
+  if (T.phase === 'go') { lastSale = pay(T.cargo || 0, T.van ? 'van' : 'trip'); T.cargo = 0; T.phase = 'sell'; T.t = 0.8 + mods().sellTime; T.len = T.t; T.sold = lastSale; }
   else if (T.phase === 'sell') { T.phase = 'back'; T.t = walkTime(); T.len = T.t; }
   else S.trip = null;
 }
@@ -336,7 +339,7 @@ export function catchUp(seconds) {
   S.st.days += nights; S.st.daysAll += nights;
   S.clock = (S.clock + s) % DAY_LEN;
   S.buffs = []; S.note = null;
-  if (S.trip) { if (S.trip.phase === 'go') pay(S.trip.cargo || 0); S.trip = null; }
+  if (S.trip) { if (S.trip.phase === 'go') pay(S.trip.cargo || 0, 'away'); S.trip = null; }
   return { away: seconds, counted: s, gain: g, rate: m.offline };
 }
 

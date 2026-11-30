@@ -3,19 +3,20 @@
 // crisp pixels. Style rules: flat colour areas in 2-3 tones (light from the upper
 // left), dark outlines around objects, no noisy speckle, warm cosy palette.
 // Purely decorative: reads the state, never changes it.
-import { DAY_LEN, START_HOUR } from './data.js?v=6';
+import { DAY_LEN, START_HOUR } from './data.js?v=7';
 
 export const W = 384, H = 168;
-const HZ = 118;   // water line
+export const HZ = 118;   // water line
 const GY = 110;   // where buildings stand
-const FEET = 112; // where people stand (the bank)
+export const FEET = 112; // where people stand (the bank)
 
 let cv, g, top, tg, land, lg, sky, sg, far, back, front, treeImg;
 let skyKey = '', time = 0, dark = 0;
 let parts = [], walkers = [], clouds = [], lanterns = [];
 let rods = [], you = { tx: 0, ty: 0 }, lightBeam = null, dtNow = 0.016;
 const cast = { t: 0, bx: 0, by: 0, st: 0, style: '' };
-const HOME_X = 72, STALL_X = 256;
+export const HOME_X = 72, STALL_X = 256;
+let rings = [];
 let arcs = [];
 
 // ---------------------------------------------------------------- helpers
@@ -540,6 +541,7 @@ export function clickFx(col = '#c9d4dc', style = '') {
   cast.t = 0.5; cast.style = style; cast.st = 0.6;
   cast.bx = 96 + Math.random() * 120; cast.by = HZ + 8 + Math.random() * 30;
   for (let i = 0; i < 6; i++) parts.push({ x: cast.bx, y: cast.by, vx: (Math.random() - 0.5) * 16, vy: -8 - Math.random() * 8, life: 0.5, col: '#e6fbff', water: 1 });
+  rings.push({ x: cast.bx + 1, y: cast.by + 2, t: 0, dur: 1, max: 14, flat: 0.3, col: '#e6fbff', a: 0.7 });
   if (style === 'net') for (let i = 0; i < 14; i++) parts.push({ x: cast.bx + (Math.random() - 0.5) * 20, y: cast.by, vx: (Math.random() - 0.5) * 30, vy: -10 - Math.random() * 14, life: 0.6, col: '#e6fbff', water: 1 });
   arcs.push({ x0: cast.bx, y0: cast.by, x1: HOME_X - 5, y1: FEET - 6, t: 0, dur: 0.55, col });
   if (style === 'net') for (let i = 1; i < 4; i++) arcs.push({ x0: cast.bx + i * 4 - 8, y0: cast.by, x1: HOME_X - 5, y1: FEET - 6, t: -i * 0.06, dur: 0.55, col });
@@ -596,8 +598,14 @@ export function drawScene(S) {
     if (cast.style === 'net') { g.globalAlpha = Math.min(1, cast.st * 2); for (let i = -8; i <= 8; i += 3) { R(g, cast.bx + i, cast.by - 6, 1, 10, 'rgba(240,232,210,.7)'); R(g, cast.bx - 8, cast.by - 6 + (i + 8) / 1.7, 17, 1, 'rgba(240,232,210,.7)'); } g.globalAlpha = 1; }
     if (cast.style === 'fly') { const a = (0.6 - cast.st) * 10; for (let i = 0; i < 18; i++) { const t = i / 18 * Math.PI * 2; R(g, cast.bx - 20 + Math.cos(t + a) * 10 + i, cast.by - 24 + Math.sin(t + a) * 6, 1, 1, 'rgba(255,255,255,.6)'); } }
   }
-  for (const q of parts) if (q.water) { g.globalAlpha = Math.min(1, q.life * 2); R(g, q.x, q.y, 1, 1, q.col); }
-  for (const q of parts) if (!q.smoke && !q.water && q.y >= HZ) { g.globalAlpha = Math.min(1, q.life * 2); R(g, q.x, q.y, 1, 1, q.col); }
+  for (const q of parts) if (!q.smoke) { g.globalAlpha = Math.min(1, q.life * 2); R(g, q.x, q.y, q.big ? 2 : 1, q.big ? 2 : 1, q.col); }
+  // expanding rings: ripples on the water, poofs where something new appears
+  rings = rings.filter(r => (r.t += dt) < r.dur);
+  for (const r of rings) {
+    const k = r.t / r.dur, rx = 2 + r.max * k, ry = rx * (r.flat || 1);
+    g.globalAlpha = (1 - k) * (r.a || 0.8);
+    for (let i = 0; i < 40; i++) { const t = i / 40 * Math.PI * 2; R(g, r.x + Math.cos(t) * rx, r.y + Math.sin(t) * ry, 1, 1, r.col); }
+  }
   g.globalAlpha = 1;
 
   arcs = arcs.filter(a => (a.t += dt) < a.dur);
@@ -625,4 +633,19 @@ function line(c, x1, y1, x2, y2, col) {
   const n = Math.max(1, Math.abs(x2 - x1), Math.abs(y2 - y1));
   c.fillStyle = col;
   for (let i = 0; i <= n; i++) { const t = i / n; c.fillRect(Math.round(x1 + (x2 - x1) * t), Math.round(y1 + (y2 - y1) * t + Math.sin(t * Math.PI) * 3), 1, 1); }
+}
+
+// a sparkly poof where a newly bought building shows up
+const SPOT = {
+  rod: [62, 104], boat: [124, 130], jetty: [90, 124], smoke: [60, 94], garden: [84, 100], bakery: [112, 88], inn: [146, 80],
+  market: [186, 98], mill: [222, 94], light: [366, 70], ferry: [200, 150], fest: [120, 84], hall: [242, 70], rail: [330, 84], castle: [290, 60],
+};
+export function poof(id, big = false) {
+  const p = SPOT[id]; if (!p) return;
+  const [x, y] = p;
+  rings.push({ x, y, t: 0, dur: 0.8, max: big ? 26 : 16, flat: 0.8, col: '#fff3b0', a: 1 });
+  for (let i = 0; i < (big ? 24 : 12); i++) {
+    const a = Math.random() * Math.PI * 2, sp = 10 + Math.random() * 25;
+    parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 10, life: 0.9, col: ['#fff3b0', '#ffd24a', '#ffffff', '#9fd05a'][i % 4], big: i % 3 === 0 });
+  }
 }

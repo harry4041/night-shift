@@ -228,3 +228,39 @@ main { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(340px, 1.
 
 /* phones: keep this last so it overrides the HUD rules above */
 @media (max-width: 760px) { main { grid-template-columns: 1fr; padding: 10px; } #colR { order: 1; } #colM { order: 2; } #rhud { display: none; } #bank .next { display: none; } #bank .board { padding: 2px 6px; border-width: 2px; } #daybar { left: auto; right: 1.2%; top: auto; bottom: 4%; transform: none; width: 44%; min-width: 0; } #daybar .lbl { padding: 0 5px; } #hint { top: 64%; } }
+
+/* ---------------- pizazz ---------------- */
+.fxp { position: fixed; z-index: 45; pointer-events: none; transform: translate(-50%, -50%); animation: fxfly 900ms cubic-bezier(.2,.7,.4,1) forwards; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+@keyframes fxfly { 0% { opacity: 1; transform: translate(-50%, -50%) scale(.6); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--r)) scale(1); } }
+.fpop { position: fixed; z-index: 46; pointer-events: none; transform: translate(-50%, -50%); font: 700 15px "Pixelify Sans", var(--mono); color: #fff6dc; text-shadow: 0 2px 0 rgba(0,0,0,.6); white-space: nowrap; animation: fpop 1.1s ease-out forwards; font-variant-ligatures: none; }
+@keyframes fpop { 0% { transform: translate(-50%, -30%) scale(.5); opacity: 0; } 15% { transform: translate(-50%, -60%) scale(1.15); opacity: 1; } 100% { transform: translate(-50%, -260%) scale(1); opacity: 0; } }
+.fpop.rare { color: #ffb0d8; font-size: 17px; animation: fpop 1.1s ease-out forwards, wob .25s ease-in-out 4 alternate; }
+@keyframes wob { from { rotate: -6deg; } to { rotate: 6deg; } }
+.fpop.epic { color: #9fe8ff; font-size: 21px; animation: fpop 1.6s ease-out forwards; }
+.fpop.epic span, .fpop.legend span { display: inline-block; animation: wave .5s ease-in-out infinite alternate; }
+@keyframes wave { from { transform: translateY(2px); } to { transform: translateY(-5px); } }
+.fpop.legend { font-size: 28px; animation: fpop 2.2s ease-out forwards; }
+.fpop.legend span { background: linear-gradient(90deg, #ffd24a, #ff8ad0, #8fe0ff, #9fff8a, #ffd24a); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: wave .5s ease-in-out infinite alternate, rainbow 1.2s linear infinite; text-shadow: none; filter: drop-shadow(0 2px 0 rgba(0,0,0,.6)); }
+@keyframes rainbow { to { background-position: 300% 0; } }
+.salepop { position: fixed; z-index: 46; pointer-events: none; transform: translate(-50%, -50%); font: 700 30px "Pixelify Sans", var(--mono); color: #ffe08a; text-shadow: 0 3px 0 #5a3822, 0 0 12px rgba(255,214,107,.8); white-space: nowrap; animation: salepop 1.8s cubic-bezier(.2,1.4,.4,1) forwards; font-variant-ligatures: none; }
+.salepop.small { font-size: 18px; }
+.salepop .coin { font-size: .8em; margin-right: 4px; display: inline-block; animation: spin .6s linear infinite; }
+@keyframes spin { to { transform: rotateY(360deg); } }
+@keyframes salepop { 0% { transform: translate(-50%, 0) scale(.3); opacity: 0; } 18% { transform: translate(-50%, -90%) scale(1.3); opacity: 1; } 30% { transform: translate(-50%, -100%) scale(1); } 80% { opacity: 1; } 100% { transform: translate(-50%, -190%) scale(1); opacity: 0; } }
+.banner { position: fixed; left: 50% !important; top: 22% !important; transform: translate(-50%, -50%); z-index: 47; pointer-events: none; text-align: center; font: 700 34px "Pixelify Sans", var(--mono); color: #ffe08a; text-shadow: 0 3px 0 #5a3822, 0 0 20px rgba(255,214,107,.9); animation: bannerin 2.6s ease-out forwards; white-space: nowrap; font-variant-ligatures: none; }
+.banner small { display: block; font-size: 14px; letter-spacing: 6px; color: #fff6dc; }
+@keyframes bannerin { 0% { transform: translate(-50%, -50%) scale(2.5); opacity: 0; } 12% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 85% { opacity: 1; } 100% { transform: translate(-50%, -80%) scale(1); opacity: 0; } }
+.flash { position: fixed; inset: 0 !important; z-index: 44; pointer-events: none; animation: flash .5s ease-out forwards; }
+@keyframes flash { from { opacity: 1; } to { opacity: 0; } }
+.shake { animation: shake .4s ease-in-out; }
+.shake2 { animation: shake2 .7s ease-in-out; }
+@keyframes shake { 20% { transform: translate(-3px, 1px); } 40% { transform: translate(3px, -1px); } 60% { transform: translate(-2px, 1px); } 80% { transform: translate(2px, 0); } }
+@keyframes shake2 { 10%, 50%, 90% { transform: translate(-7px, 3px); } 30%, 70% { transform: translate(7px, -3px); } }
+.bump { animation: bump .45s cubic-bezier(.2,1.6,.4,1); }
+@keyframes bump { 40% { transform: scale(1.25); color: #fff6dc; } }
+#bank .basket .full { display: inline-block; animation: wob .18s ease-in-out infinite alternate; }
+.toast.newfish { border-color: #8fe0ff; background: linear-gradient(110deg, var(--panel) 40%, rgba(143,224,255,.25) 50%, var(--panel) 60%) var(--panel); background-size: 250% 100%; animation: tin .25s ease-out, shine 1.4s ease-in-out .2s, tout .4s ease-in 3.6s forwards; }
+.toast.newfish .nf { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; box-shadow: 0 0 8px currentColor; }
+.toast.achv, .toast.gold { background: linear-gradient(110deg, var(--panel) 40%, rgba(255,224,138,.3) 50%, var(--panel) 60%) var(--panel); background-size: 250% 100%; animation: tin .25s ease-out, shine 1.4s ease-in-out .2s, tout .4s ease-in 3.6s forwards; }
+@keyframes shine { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+@media (prefers-reduced-motion: reduce) { .shake, .shake2, .fpop.rare, .fpop span, #bank .basket .full { animation: none !important; } }

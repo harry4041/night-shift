@@ -1,9 +1,10 @@
 // Boot, main loop, input and saving.
-import * as G from './game.js?v=6';
-import { render, modal, pop, toast, arm, invalidate, setExport, esc, HOW_TO } from './ui.js?v=6';
-import { initScene, drawScene, clickFx, W, H } from './scene.js?v=6';
-import { FISH } from './data.js?v=6';
-import { initBoss, toggleBoss, bossShown, setTabLook } from './boss.js?v=6';
+import * as G from './game.js?v=7';
+import { render, modal, pop, toast, arm, invalidate, setExport, esc, HOW_TO } from './ui.js?v=7';
+import { initScene, drawScene, clickFx, poof, W, H, STALL_X, FEET } from './scene.js?v=7';
+import { burst, fancyPop, salePop, banner, flash, shake, bump, confetti } from './fx.js?v=7';
+import { FISH, UPGRADES } from './data.js?v=7';
+import { initBoss, toggleBoss, bossShown, setTabLook } from './boss.js?v=7';
 
 let store;
 try { store = window.localStorage; store.getItem('x'); } catch { store = { getItem: () => null, setItem: () => { } }; }
@@ -48,7 +49,8 @@ setInterval(() => {
   let dt = (now - last) / 1000; last = now;
   if (dt > 300) { G.catchUp(dt); return; }   // the computer slept: count it as time away
   while (dt > 0) { const d = Math.min(0.5, dt); G.tick(d); dt -= d; }
-  while (G.newAch.length) { const a = G.newAch.shift(); toast(`🏆 <b>${esc(a.name)}</b> · ${esc(a.desc)} (+1% coins)`); }
+  while (G.newAch.length) { const a = G.newAch.shift(); toast(`🏆 <b>${esc(a.name)}</b> · ${esc(a.desc)} (+1% coins)`, 'achv'); }
+  while (G.events.length) showSale(G.events.shift());
 }, 100);
 
 let lastUi = 0;
@@ -75,21 +77,24 @@ document.addEventListener('click', e => {
       const r = G.click();
       if (r.busy) { pop(e.clientX, e.clientY, 'Off at the fishmonger…', 'warn'); break; }
       if (r.full) { pop(e.clientX, e.clientY, 'Basket full! Go and sell', 'warn'); break; }
-      const i = FISH.indexOf(r.best), cls = r.best.legend ? 'legend' : i >= 8 ? 'epic' : i >= 4 ? 'rare' : '';
-      pop(e.clientX, e.clientY, (r.n > 1 ? r.n + ' fish! ' : '') + r.best.name, cls);
+      const i = FISH.indexOf(r.best), tier = r.best.legend ? 'legend' : i >= 8 ? 'epic' : i >= 4 ? 'rare' : '';
+      fancyPop(e.clientX, e.clientY - 10, (r.n > 1 ? r.n + '× ' : '') + r.best.name + (tier ? '!' : ''), tier);
+      if (tier === 'legend') { banner(`<small>LEGENDARY CATCH</small>${esc(r.best.name)}`, 'legend'); flash(); shake(document.getElementById('stage'), true); }
+      else if (tier === 'epic') shake(wrap);
+      streak(e.clientX, e.clientY);
       clickFx(r.best.col, G.S.u.fork_net ? 'net' : G.S.u.fork_fly ? 'fly' : ''); wrap.classList.add('hit'); setTimeout(() => wrap.classList.remove('hit'), 70);
-      while (G.newFish.length) { const f = G.newFish.shift(); toast(`🐟 <b>New fish: ${esc(f.name)}</b> · worth ${G.fmt(f.v)} coins each`); }
+      while (G.newFish.length) { const f = G.newFish.shift(); toast(`<span class="nf" style="background:${f.col}"></span><b>NEW FISH: ${esc(f.name)}</b> · ${G.fmt(f.v)} coins each`, 'newfish'); }
       break;
     }
     case 'sell': G.goSell(); break;
     case 'fish': {
       const r = G.clickNote();
-      if (r) { toast(`✨ <b>${esc(r.text)}</b>`); pop(e.clientX, e.clientY, r.e.name + '!'); }
+      if (r) { toast(`✨ <b>${esc(r.text)}</b>`, 'gold'); fancyPop(e.clientX, e.clientY - 10, r.e.name + '!', 'epic'); burst(e.clientX, e.clientY, { n: 18, chars: ['🪙', '✦'], colors: ['#ffd24a', '#fff3b0'], spread: 100, up: 60, size: 16, life: 1200 }); flash('rgba(255,214,107,.3)'); }
       break;
     }
-    case 'buy': G.buyBuilding(v); break;
-    case 'up': G.buyUpgrade(v); break;
-    case 'swap': G.swapFork(v); break;
+    case 'buy': { const before = G.S.b[v], n = G.buyBuilding(v); if (n) { const rc = el.getBoundingClientRect(); confetti(rc.left + rc.width * 0.15, rc.top + rc.height / 2, before === 0); poof(v, before === 0); } break; }
+    case 'up': { const u = UPGRADES.find(x => x.id === v), rc = el.getBoundingClientRect(); if (G.buyUpgrade(v)) { if (u && u.fork) { confetti(rc.left + rc.width / 2, rc.top, true); flash('rgba(242,194,91,.25)'); } else burst(rc.left + rc.width / 2, rc.top + rc.height / 2, { n: 10, chars: ['✦', '★'], colors: ['#ffe08a', '#ffffff'] }); } break; }
+    case 'swap': { const rc = el.getBoundingClientRect(); if (G.swapFork(v)) confetti(rc.left + rc.width / 2, rc.top, true); break; }
     case 'upTab': G.S.opt.upTab = v; break;
     case 'qty': G.S.opt.buy = v === 'max' ? 'max' : +v; break;
     case 'moreUp': G.S.opt.showAllUp = !G.S.opt.showAllUp; break;
@@ -120,3 +125,31 @@ document.addEventListener('click', e => {
 // keyboard: space or enter on the scene also clicks
 wrap.tabIndex = 0;
 wrap.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); const r = G.click(); if (r.full) G.goSell(); } });
+
+// ---------------------------------------------------------------- show-off helpers
+// where a point of the scene is on screen
+function sceneXY(sx, sy) {
+  const r = wrap.getBoundingClientRect();
+  return [r.left + sx / W * r.width, r.top + sy / H * r.height];
+}
+function showSale(ev) {
+  if (document.hidden || bossShown()) return;
+  const coins = document.querySelector('#bank .credits');
+  if (ev.how === 'auto') {
+    const b = document.querySelector('#bank .basket'), r = b ? b.getBoundingClientRect() : { left: 100, top: 100, width: 0 };
+    salePop(r.left + r.width / 2, r.top, '+' + G.fmt(ev.v), false);
+  } else if (ev.how !== 'away') {
+    const [x, y] = sceneXY(STALL_X + 6, FEET - 26);
+    salePop(x, y, '+' + G.fmt(ev.v), true);
+  }
+  setTimeout(() => bump(coins), 350);
+}
+// casting fast builds a (cosmetic) hot streak
+const hot = { n: 0, t: 0 };
+const STREAK_AT = [10, 25, 50, 100, 200, 500];
+function streak(x, y) {
+  const now = performance.now();
+  hot.n = now - hot.t < 700 ? hot.n + 1 : 1;
+  hot.t = now;
+  if (STREAK_AT.includes(hot.n)) { fancyPop(x, y - 40, `Hot streak ×${hot.n}!`, hot.n >= 50 ? 'epic' : 'rare'); burst(x, y - 30, { n: 8, chars: ['🔥'], colors: ['#ff8a4a'], spread: 50, up: 30 }); }
+}
