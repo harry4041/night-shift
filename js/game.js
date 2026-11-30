@@ -1,0 +1,313 @@
+// State and rules. No DOM here, so tools/sim.mjs can run it in Node.
+import {
+  BUILDINGS, COST_GROWTH, UPGRADES, NOTE_EFFECTS, NOTE_PASSWORDS, DAY_LEN, START_HOUR,
+  PERKS, COMPANIES, ACHIEVEMENTS, CHAT, PEOPLE,
+} from './data.js';
+
+export const SAVE_KEY = 'night-shift-save-1';
+export let S = null;
+export function setState(x) { S = x; }
+export const rng = { r: () => Math.random() };
+
+// ---------------------------------------------------------------- formatting
+const SUF = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc', 'UDc', 'DDc', 'TDc'];
+export function fmt(x) {
+  if (x === undefined || x === null || Number.isNaN(x)) return '0';
+  if (!Number.isFinite(x)) return '∞';
+  const a = Math.abs(x);
+  if (a < 10) return Number.isInteger(x) ? String(x) : x.toFixed(1);
+  if (a < 1000) return Math.floor(x).toString();
+  const e = Math.floor(Math.log10(a) / 3);
+  if (e >= SUF.length) return x.toExponential(2).replace('e+', 'e');
+  const v = x / 1000 ** e;
+  return (Math.abs(v) < 10 ? v.toFixed(2) : Math.abs(v) < 100 ? v.toFixed(1) : Math.floor(v).toString()) + SUF[e];
+}
+export function fmtTime(s) {
+  s = Math.max(0, Math.ceil(s));
+  if (s >= 86400 * 365) return '∞';
+  const d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, mi = Math.floor(s / 60) % 60, se = s % 60;
+  return d ? `${d}d ${h}h` : h ? `${h}h ${mi}m` : mi ? `${mi}m ${se}s` : `${se}s`;
+}
+
+// ---------------------------------------------------------------- new state
+export function fresh(carry) {
+  const x = {
+    v: 1, t: Date.now(),
+    c: 0,
+    b: Object.fromEntries(BUILDINGS.map(b => [b.id, 0])),
+    u: {}, buffs: [], note: null, noteT: 75,
+    clock: 0,
+    st: { earned: 0, clicks: 0, clickEarned: 0, notes: 0, days: 0, cpsBest: 0, time: 0, clicksAll: 0, notesAll: 0, daysAll: 0, earnedAll: 0 },
+    ach: {},
+    chat: [], chatSeen: {}, chatT: 8,
+    fw: { pts: 0, total: 0, reboots: 0, perk: {} },
+    opt: { buy: 1, tab: 'chat', title: false, showAllUp: false },
+  };
+  if (carry) {
+    x.fw = carry.fw; x.ach = carry.ach; x.opt = carry.opt;
+    for (const k of ['clicksAll', 'notesAll', 'daysAll', 'earnedAll']) x.st[k] = carry.st[k];
+  }
+  const pk = x.fw.perk;
+  if (pk.quick) { x.b.mop = 10; x.b.intern = 5; }
+  if (pk.memory) for (const u of UPGRADES) if (u.kind === 'click') x.u[u.id] = true;
+  return x;
+}
+
+// ---------------------------------------------------------------- time of day
+export function hour() { return (START_HOUR + S.clock / DAY_LEN * 24) % 24; }
+export function isNight() { const h = hour(); return h >= 22 || h < 6; }
+export function clockText() {
+  const h = hour(), hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
+  return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+}
+
+// ---------------------------------------------------------------- modifiers
+export function mods() {
+  const m = {
+    b: Object.fromEntries(BUILDINGS.map(b => [b.id, 1])),
+    click: 1, clickPct: 0, all: 1, day: 0.8, night: 1.3,
+    noteFreq: 1, noteLife: 1, noteDur: 1, costMult: 1, internSyn: 0,
+    offline: 0.5, offlineCap: 28800, buff: 1, clickBuff: 1,
+  };
+  for (const u of UPGRADES) if (S.u[u.id]) u.fx(m);
+  for (const p of PERKS) { const l = S.fw.perk[p.id] | 0; if (l && p.fx) p.fx(m, l); }
+  m.all *= 1 + 0.01 * Object.keys(S.ach).length;
+  m.all *= 1 + 0.02 * S.fw.pts;
+  for (const b of S.buffs) {
+    if (b.id === 'over') m.buff *= 5;
+    if (b.id === 'admin') m.clickBuff *= 100;
+    if (b.id === 'sale') m.costMult *= 0.6;
+  }
+  m.time = isNight() ? m.night : m.day;
+  return m;
+}
+
+// credits per second of one building type (all copies), before time of day and buffs
+export function buildingCps(id, m) {
+  const b = BUILDINGS.find(x => x.id === id);
+  let v = b.cps * S.b[id] * m.b[id] * m.all;
+  if (id === 'intern' && m.internSyn) {
+    const others = BUILDINGS.reduce((a, x) => a + (x.id === 'intern' ? 0 : S.b[x.id]), 0);
+    v *= 1 + m.internSyn * others;
+  }
+  return v;
+}
+export function baseCps(m) { return BUILDINGS.reduce((a, b) => a + buildingCps(b.id, m), 0); }
+export function cps(m = mods()) { return baseCps(m) * m.time * m.buff; }
+export function clickValue(m = mods()) { return (m.click * m.all + m.clickPct * cps(m)) * m.clickBuff; }
+
+// ---------------------------------------------------------------- costs
+export function priceOf(id, m = mods(), n = 1, owned = S.b[id]) {
+  const b = BUILDINGS.find(x => x.id === id);
+  const p0 = b.base * m.costMult * COST_GROWTH ** owned;
+  return n === 1 ? p0 : p0 * (COST_GROWTH ** n - 1) / (COST_GROWTH - 1);
+}
+export function maxAffordable(id, m = mods()) {
+  const p0 = priceOf(id, m);
+  if (S.c < p0) return 0;
+  return Math.floor(Math.log(S.c * (COST_GROWTH - 1) / p0 + 1) / Math.log(COST_GROWTH));
+}
+// what the current buy setting would buy: { n, cost }
+export function buyPlan(id, m = mods()) {
+  if (S.opt.buy === 'max') { const n = Math.max(1, maxAffordable(id, m)); return { n, cost: priceOf(id, m, n) }; }
+  return { n: S.opt.buy, cost: priceOf(id, m, S.opt.buy) };
+}
+export const upgradeVisible = u => !S.u[u.id] && u.req(S);
+// a building shows once you have earned a good part of its price (or own it); the next one shows as ???
+export function buildingState(i) {
+  const b = BUILDINGS[i];
+  if (S.b[b.id] > 0 || S.st.earned >= b.base * 0.4 || S.c >= b.base * 0.4) return 'open';
+  if (i === 0 || BUILDINGS.slice(0, i).every((x, j) => S.b[x.id] > 0 || S.st.earned >= x.base * 0.4)) return 'hidden';
+  return 'none';
+}
+
+// ---------------------------------------------------------------- earning
+function earn(x) { S.c += x; S.st.earned += x; S.st.earnedAll += x; }
+
+export function log(p, text) {
+  S.chat.unshift({ t: clockText(), p, text });
+  if (S.chat.length > 40) S.chat.length = 40;
+}
+
+// ---------------------------------------------------------------- tick
+let slow = 0;
+export function tick(dt) {
+  const m = mods();
+  const c = cps(m);
+  earn(c * dt);
+  if (c > S.st.cpsBest) S.st.cpsBest = c;
+  S.st.time += dt;
+
+  // the clock: a "night" is counted each time 06:00 comes round
+  const before = hour();
+  S.clock = (S.clock + dt) % DAY_LEN;
+  const after = hour();
+  if (before < 6 && after >= 6) { S.st.days++; S.st.daysAll++; }
+
+  // buffs
+  for (const b of S.buffs) b.t -= dt;
+  S.buffs = S.buffs.filter(b => b.t > 0);
+
+  // sticky notes
+  if (S.note) { S.note.t -= dt; if (S.note.t <= 0) S.note = null; }
+  else {
+    S.noteT -= dt * m.noteFreq * (isNight() ? 1.3 : 1);
+    if (S.noteT <= 0) {
+      S.noteT = 60 + rng.r() * 120;
+      S.note = { x: 0.08 + rng.r() * 0.84, y: 0.15 + rng.r() * 0.7, t: 13 * m.noteLife, pw: NOTE_PASSWORDS[Math.floor(rng.r() * NOTE_PASSWORDS.length)] };
+    }
+  }
+
+  // office chat
+  S.chatT -= dt;
+  if (S.chatT <= 0) {
+    S.chatT = 45 + rng.r() * 75;
+    const ok = CHAT.map((c, i) => [c, i]).filter(([c]) => c.when(S));
+    const fresh = ok.filter(([, i]) => !S.chatSeen[i]);
+    const pool = fresh.length ? fresh : ok;
+    if (pool.length) {
+      const [msg, i] = pool[fresh.length ? fresh.length - 1 : Math.floor(rng.r() * pool.length)];
+      S.chatSeen[i] = 1;
+      log(PEOPLE[msg.p], msg.t);
+    }
+  }
+
+  slow += dt;
+  if (slow >= 1) { slow = 0; checkAch(); }
+}
+
+export const newAch = [];
+function checkAch() {
+  for (const a of ACHIEVEMENTS) if (!S.ach[a.id] && a.test(S)) { S.ach[a.id] = 1; newAch.push(a); }
+}
+
+// ---------------------------------------------------------------- actions
+export function click() {
+  const m = mods(), v = clickValue(m);
+  earn(v);
+  S.st.clicks++; S.st.clicksAll++; S.st.clickEarned += v;
+  return v;
+}
+
+export function buyBuilding(id) {
+  const m = mods();
+  const { n, cost } = buyPlan(id, m);
+  if (S.c < cost) return 0;
+  const first = S.b[id] === 0;
+  S.c -= cost; S.b[id] += n;
+  if (first) { const b = BUILDINGS.find(x => x.id === id); log('Unit 7', `New: ${b.name}. ${b.desc}`); }
+  return n;
+}
+
+export function buyUpgrade(id) {
+  const u = UPGRADES.find(x => x.id === id);
+  if (!u || !upgradeVisible(u) || S.c < u.cost) return false;
+  S.c -= u.cost; S.u[id] = true;
+  return true;
+}
+
+export function buyPerk(id) {
+  const p = PERKS.find(x => x.id === id);
+  if (!p) return false;
+  const l = S.fw.perk[id] | 0;
+  if (l >= p.max || S.fw.pts < p.cost(l)) return false;
+  S.fw.pts -= p.cost(l); S.fw.perk[id] = l + 1;
+  return true;
+}
+
+export function clickNote() {
+  if (!S.note) return null;
+  S.note = null;
+  S.st.notes++; S.st.notesAll++;
+  const m = mods();
+  let w = NOTE_EFFECTS.reduce((a, e) => a + e.w, 0) * rng.r();
+  const e = NOTE_EFFECTS.find(x => (w -= x.w) < 0) || NOTE_EFFECTS[0];
+  if (e.id === 'cash') {
+    const g = Math.min(S.c * 0.2, cps(m) * 480) + 25;
+    earn(g);
+    return { e, text: `Expense claim: +${fmt(g)} credits` };
+  }
+  const dur = e.dur * m.noteDur;
+  const old = S.buffs.find(b => b.id === e.id);
+  if (old) old.t = Math.max(old.t, dur); else S.buffs.push({ id: e.id, t: dur, max: dur });
+  return { e, text: `${e.name}: ${e.text.replace(/\d+ s$/, Math.round(dur) + ' s')}` };
+}
+
+// ---------------------------------------------------------------- reboot (prestige)
+export function rebootGain() { return Math.floor((S.st.earned / 1e9) ** 0.33); }
+export function companyName(n = S.fw.reboots) { return COMPANIES[Math.min(n, COMPANIES.length - 1)] + (n >= COMPANIES.length ? ` ${n - COMPANIES.length + 2}` : ''); }
+export function reboot() {
+  const g = rebootGain();
+  if (g < 1) return 0;
+  const carry = { fw: S.fw, ach: S.ach, opt: S.opt, st: S.st };
+  carry.fw.pts += g; carry.fw.total += g; carry.fw.reboots++;
+  S = fresh(carry);
+  log('Unit 7', `Rebooted. New job: night cleaner at ${companyName()}. Firmware +${g}.`);
+  return g;
+}
+
+// ---------------------------------------------------------------- offline
+export function catchUp(seconds) {
+  const m = mods();
+  const s = Math.min(seconds, m.offlineCap);
+  if (s < 10) return null;
+  const g = baseCps(m) * s * m.offline;
+  earn(g);
+  const nights = Math.floor(s / DAY_LEN);
+  S.st.days += nights; S.st.daysAll += nights;
+  S.clock = (S.clock + s) % DAY_LEN;
+  S.buffs = []; S.note = null;
+  return { away: seconds, counted: s, gain: g, rate: m.offline };
+}
+
+// ---------------------------------------------------------------- save / load
+function merge(def, x) {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return def;
+  for (const k of Object.keys(def)) {
+    if (!Object.prototype.hasOwnProperty.call(x, k)) continue;
+    const d = def[k], v = x[k];
+    if (typeof d === 'number') { if (typeof v === 'number' && Number.isFinite(v)) def[k] = v; }
+    else if (typeof d === 'boolean') { if (typeof v === 'boolean') def[k] = v; }
+    else if (typeof d === 'string') { if (typeof v === 'string') def[k] = v; }
+    else if (Array.isArray(d)) { if (Array.isArray(v)) def[k] = v; }
+    else if (d === null) def[k] = v && typeof v === 'object' ? v : null;
+    else if (d && typeof d === 'object' && v && typeof v === 'object' && !Array.isArray(v)) {
+      if (Object.keys(d).length === 0) {
+        for (const [kk, vv] of Object.entries(v)) if (!['__proto__', 'constructor', 'prototype'].includes(kk) && ['number', 'boolean'].includes(typeof vv)) d[kk] = vv;
+      } else merge(d, v);
+    }
+  }
+  return def;
+}
+
+export function sanitize(x) {
+  const s = merge(fresh(), x);
+  for (const k of Object.keys(s.b)) s.b[k] = Math.max(0, Math.floor(s.b[k]));
+  for (const k of Object.keys(s.u)) if (!UPGRADES.find(u => u.id === k) || s.u[k] !== true) delete s.u[k];
+  for (const k of Object.keys(s.fw.perk)) { const p = PERKS.find(q => q.id === k); if (!p) delete s.fw.perk[k]; else s.fw.perk[k] = Math.max(0, Math.min(p.max, Math.floor(s.fw.perk[k]) || 0)); }
+  s.buffs = s.buffs.filter(b => b && ['over', 'admin', 'sale'].includes(b.id) && Number.isFinite(b.t)).map(b => ({ id: b.id, t: Math.min(b.t, 600), max: Number.isFinite(b.max) ? b.max : b.t }));
+  s.note = null;
+  s.chat = s.chat.filter(c => c && typeof c.text === 'string' && typeof c.p === 'string').slice(0, 40).map(c => ({ t: String(c.t || ''), p: c.p, text: c.text }));
+  if (![1, 10, 100, 'max'].includes(s.opt.buy)) s.opt.buy = 1;
+  s.clock = ((s.clock % DAY_LEN) + DAY_LEN) % DAY_LEN;
+  s.c = Math.max(0, s.c);
+  return s;
+}
+
+export function save(store) {
+  S.t = Date.now();
+  try { store.setItem(SAVE_KEY, JSON.stringify(S)); return true; } catch { return false; }
+}
+export function load(store) {
+  try { const raw = store.getItem(SAVE_KEY); if (raw) { S = sanitize(JSON.parse(raw)); return true; } } catch { }
+  S = fresh(); return false;
+}
+export function exportSave() {
+  S.t = Date.now();
+  return 'NS1:' + btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+}
+export function importSave(str) {
+  str = String(str).trim();
+  if (str.startsWith('NS1:')) str = str.slice(4);
+  S = sanitize(JSON.parse(decodeURIComponent(escape(atob(str)))));
+}

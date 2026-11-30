@@ -1,0 +1,10 @@
+{
+  "name": "night-shift",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "serve": "python3 -m http.server 8766",
+    "sim": "node tools/sim.mjs 12 5 0.6",
+    "test": "node tools/browser-test.cjs"
+  }
+}
