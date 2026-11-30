@@ -36,9 +36,9 @@ for (const b of BUILDINGS) {
 }
 
 // clicking
-U('clk1', 'Microfibre mop', 'Clicking the desk gives ×2 credits.', 100, S => S.b.mop >= 1, m => { m.click *= 2; }, 'click');
-U('clk2', 'Turbo bristles', 'Clicking the desk gives ×2 credits.', 500, S => S.b.mop >= 1, m => { m.click *= 2; }, 'click');
-U('clk3', 'Polish module', 'Clicking the desk gives ×2 credits.', 1e4, S => S.b.mop >= 10, m => { m.click *= 2; }, 'click');
+U('clk1', 'Microfibre mop', 'Each click gives ×2 credits.', 100, S => S.b.mop >= 1, m => { m.click *= 2; }, 'click');
+U('clk2', 'Turbo bristles', 'Each click gives ×2 credits.', 500, S => S.b.mop >= 1, m => { m.click *= 2; }, 'click');
+U('clk3', 'Polish module', 'Each click gives ×2 credits.', 1e4, S => S.b.mop >= 10, m => { m.click *= 2; }, 'click');
 ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'].forEach((r, k) => {
   const cost = 5e4 * 100 ** k;
   U(`cmac${k}`, `Click macro ${r}`, 'Each click also gives 1% of your credits per second.', cost, S => S.st.earned >= cost * 0.5 && S.st.clicks >= 50, m => { m.clickPct += 0.01; }, 'click');
@@ -105,7 +105,7 @@ for (const b of BUILDINGS) OWN_AT.forEach((at, k) => A(`own_${b.id}_${at}`, OWN_
   .forEach(([n, x], k) => A(`earn${k}`, n, `Earn ${fmtShort(x)} credits in one company.`, S => S.st.earned >= x));
 [['Ticking over', 10], ['Busy office', 1e3], ['Money printer', 1e5], ['Cash machine', 1e7], ['Economy of scale', 1e9], ['Too big to fail', 1e11], ['Infinite growth', 1e13]]
   .forEach(([n, x], k) => A(`cps${k}`, n, `Make ${fmtShort(x)} credits per second.`, S => S.st.cpsBest >= x));
-[['Tidy', 100], ['Very tidy', 1000], ['Spotless', 10000]].forEach(([n, x], k) => A(`clk${k}`, n, `Click the desk ${x.toLocaleString('en-GB')} times.`, S => S.st.clicksAll >= x));
+[['Tidy', 100], ['Very tidy', 1000], ['Spotless', 10000]].forEach(([n, x], k) => A(`clk${k}`, n, `Click ${x.toLocaleString('en-GB')} times.`, S => S.st.clicksAll >= x));
 [['Nosy', 1], ['Collector', 10], ['Password hoarder', 50], ['Security risk', 200]].forEach(([n, x], k) => A(`note${k}`, n, `Click ${x} sticky note${x > 1 ? 's' : ''}.`, S => S.st.notesAll >= x));
 [['Night one', 1], ['Regular', 10], ['Lifer', 100]].forEach(([n, x], k) => A(`day${k}`, n, `Work ${x} night${x > 1 ? 's' : ''}.`, S => S.st.daysAll >= x));
 [['Have you tried turning it off?', 1], ['Serial rebooter', 5], ['Unkillable', 10]].forEach(([n, x], k) => A(`reb${k}`, n, `Reboot ${x} time${x > 1 ? 's' : ''}.`, S => S.fw.reboots >= x));

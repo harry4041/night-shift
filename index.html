@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Night Shift</title>
 <link id="favicon" rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='3' width='12' height='10' rx='3' fill='%2390a4c8'/%3E%3Ccircle cx='6' cy='8' r='1.5' fill='%23182032'/%3E%3Ccircle cx='10' cy='8' r='1.5' fill='%23182032'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -12,19 +14,21 @@
   <header id="top">
     <span class="brand">Night Shift</span>
     <span id="company"></span>
-    <span id="clock"></span>
     <span class="spacer"></span>
     <button class="ghost" data-a="help">How to play</button>
     <button class="ghost" data-a="hide" title="Boss key: press Esc or ` (backtick)">Hide <kbd>Esc</kbd></button>
   </header>
+  <section id="stage">
+    <div id="scenewrap" data-a="click" title="Click to tidy">
+      <canvas id="scene"></canvas>
+      <div id="bank" class="hud"></div>
+      <div id="daybar" class="hud"></div>
+      <div id="rhud" class="hud"></div>
+      <div id="buffs"></div>
+      <div id="hint">Click to tidy</div>
+    </div>
+  </section>
   <main>
-    <section class="col" id="colL">
-      <div class="panel" id="bank"></div>
-      <div class="panel deskp">
-        <div id="desk" data-a="click" title="Click to tidy the desk"></div>
-        <div id="buffs"></div>
-      </div>
-    </section>
     <section class="col" id="colM">
       <nav id="tabs"></nav>
       <div class="panel" id="tab"></div>

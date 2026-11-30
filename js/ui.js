@@ -43,9 +43,11 @@ const m = () => M;
 
 // ---------------------------------------------------------------- header + bank
 function header() {
-  panel('company', 'c' + G.S.fw.reboots, () => V(() => 'at ' + G.companyName()));
-  panel('clock', 'k', () => `<b>${V(() => G.clockText())}</b> ${V(() => G.isNight() ? `Night: nobody's watching (×${m().night})` : `Day: act casual (×${m().day})`)}`);
-  document.body.classList.toggle('day', !G.isNight());
+  panel('company', 'c' + G.S.fw.reboots, () => V(() => 'night cleaner at ' + G.companyName()));
+  panel('daybar', 'd', () => `<div class="track"><i class="mark"${CL(() => G.isNight(), 'moon')}></i></div><div class="lbl board">${V(() => `${G.isNight() ? 'Night' : 'Day'} ${G.S.st.days + 1} · ${G.clockText()} · ×${G.isNight() ? M.night : M.day}`)}</div>`);
+  const mk = document.querySelector('#daybar .mark');
+  if (mk) mk.style.left = (G.hour() / 24 * 100).toFixed(2) + '%';
+  panel('rhud', 'r', () => `<div class="board">${V(() => fmt(G.clickValue(M)))} <b>per click</b><br>${V(() => G.S.fw.pts ? fmt(G.S.fw.pts) + ' firmware' : G.isNight() ? 'nobody is watching' : 'act casual: staff are in')}</div>`);
 }
 
 function nextThing() {
@@ -62,10 +64,9 @@ function nextThing() {
 }
 
 function bank() {
-  panel('bank', 'b', () => `<div class="credits">${V(() => fmt(G.S.c))} <small>credits</small></div>
+  panel('bank', 'b', () => `<div class="board"><div class="credits">${V(() => fmt(G.S.c))} <small>credits</small></div>
     <div class="cps">${V(() => fmt(G.cps(M)) + ' per second')} <span class="mult"${CL(() => M.time * M.buff < 1, 'low')}>${V(() => { const x = M.time * M.buff; return x === 1 ? '' : '×' + +x.toFixed(2); })}</span></div>
-    <div class="cps">${V(() => fmt(G.clickValue(M)) + ' per click')}</div>
-    <div class="next">${V(nextThing)}</div>`);
+    <div class="next">${V(nextThing)}</div></div>`);
   panel('buffs', G.S.buffs.map(b => b.id).join(','), () => G.S.buffs.map(b => {
     const name = { over: 'Overclock ×5', admin: 'Admin rights: clicks ×100', sale: 'Sale: 40% off' }[b.id];
     return `<span class="chip">${name} ${V(() => { const x = G.S.buffs.find(y => y.id === b.id); return x ? Math.ceil(x.t) + 's' : ''; })}</span>`;
@@ -159,7 +160,7 @@ function tabStats(S) {
       ${st('Best credits per second', () => fmt(G.S.st.cpsBest))}
       ${st('Buildings owned', () => BUILDINGS.reduce((a, b) => a + G.S.b[b.id], 0))}
       ${st('Upgrades bought', () => Object.keys(G.S.u).length + ' / ' + UPGRADES.length)}
-      ${st('Desk clicks (this company)', () => G.S.st.clicks)}
+      ${st('Clicks (this company)', () => G.S.st.clicks)}
       ${st('Credits from clicking', () => fmt(G.S.st.clickEarned))}
       ${st('Sticky notes found', () => G.S.st.notes + ' (' + G.S.st.notesAll + ' ever)')}
       ${st('Nights worked', () => G.S.st.days + ' (' + G.S.st.daysAll + ' ever)')}
@@ -267,7 +268,7 @@ export function toast(html) {
 export const HOW_TO = `<h2>How to play</h2>
 <p class="note2">You are Unit 7, the office cleaning robot. When everyone goes home, you get to work.</p>
 <ul>
-<li><b>Click the desk</b> to earn credits.</li>
+<li><b>Click the office scene</b> to tidy up and earn credits.</li>
 <li><b>Buy buildings</b> on the right. Each one earns credits every second, even while you're away. They get more expensive each time.</li>
 <li><b>Buy upgrades</b> (top right) whenever you can: most of them make something ×2.</li>
 <li><b>Sticky notes</b> with passwords pop up now and then. Click them quickly for a bonus.</li>

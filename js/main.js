@@ -1,8 +1,7 @@
 // Boot, main loop, input and saving.
 import * as G from './game.js';
-import { BUILDINGS } from './data.js';
 import { render, modal, pop, toast, arm, invalidate, setExport, esc, HOW_TO } from './ui.js';
-import { DESK_SVG, updateDesk, resetDesk } from './desk.js';
+import { initScene, drawScene, clickFx, W, H } from './scene.js';
 import { initBoss, toggleBoss, bossShown, setTabLook } from './boss.js';
 
 let store;
@@ -16,8 +15,17 @@ function setTheme(t) {
 }
 try { if (store.getItem(THEME_KEY) === 'office') document.documentElement.dataset.theme = 'office'; } catch { }
 
-const desk = document.getElementById('desk');
-desk.innerHTML = DESK_SVG;
+const wrap = document.getElementById('scenewrap');
+initScene(document.getElementById('scene'));
+// fit the scene to the window, keeping its shape and whole pixels where possible
+function fit() {
+  const maxW = Math.min(window.innerWidth - 16, 1600), maxH = Math.max(180, window.innerHeight * 0.52);
+  let w = Math.min(maxW, maxH * W / H);
+  if (w >= W * 2) w = Math.floor(w / W) * W + (w % W > W * 0.5 ? W / 2 : 0);
+  wrap.style.width = Math.round(w) + 'px'; wrap.style.height = Math.round(w * H / W) + 'px';
+}
+fit(); window.addEventListener('resize', fit);
+const hint = document.getElementById('hint');
 
 const had = G.load(store);
 const updateTitle = () => setTabLook(bossShown() || G.S.opt.title);
@@ -46,7 +54,8 @@ let lastUi = 0;
 function frame(t) {
   requestAnimationFrame(frame);
   if (bossShown() || document.hidden) return;
-  if (t - lastUi > 80) { lastUi = t; render(); updateDesk(desk, G.S, BUILDINGS); }
+  drawScene(G.S);
+  if (t - lastUi > 80) { lastUi = t; render(); hint.style.display = G.S.st.clicks > 30 ? 'none' : ''; }
 }
 requestAnimationFrame(frame);
 
@@ -71,7 +80,7 @@ document.addEventListener('click', e => {
     case 'click': {
       const g = G.click();
       pop(e.clientX, e.clientY, '+' + G.fmt(g));
-      desk.classList.add('hit'); setTimeout(() => desk.classList.remove('hit'), 70);
+      clickFx(); wrap.classList.add('hit'); setTimeout(() => wrap.classList.remove('hit'), 70);
       break;
     }
     case 'buy': G.buyBuilding(v); break;
@@ -81,7 +90,7 @@ document.addEventListener('click', e => {
     case 'tab': G.S.opt.tab = v; break;
     case 'perk': G.buyPerk(v); break;
     case 'reboot':
-      if (arm('reboot')) { const g = G.reboot(); if (g) { resetDesk(); toast(`🔄 <b>Rebooted</b> · +${g} firmware`); G.save(store); } }
+      if (arm('reboot')) { const g = G.reboot(); if (g) { toast(`🔄 <b>Rebooted</b> · +${g} firmware`); G.save(store); } }
       invalidate(); break;
     case 'help': modal(HOW_TO); return;
     case 'hide': toggleBoss(true); return;
@@ -91,17 +100,17 @@ document.addEventListener('click', e => {
     case 'save': G.save(store); toast('Saved.'); break;
     case 'export': setExport(G.exportSave()); break;
     case 'import': {
-      try { G.importSave(document.getElementById('saveText').value); setExport(''); resetDesk(); invalidate(); G.save(store); toast('Save imported.'); }
+      try { G.importSave(document.getElementById('saveText').value); setExport(''); invalidate(); G.save(store); toast('Save imported.'); }
       catch { modal('<h2>That did not work</h2><p class="note2">The save code could not be read. Copy the whole code, including NS1: at the start.</p>'); }
       break;
     }
     case 'wipe':
-      if (arm('wipe')) { G.setState(G.fresh()); G.log('Unit 7', 'Night shift, day one. Everyone has gone home. Time to tidy up.'); resetDesk(); G.save(store); }
+      if (arm('wipe')) { G.setState(G.fresh()); G.log('Unit 7', 'Night shift, day one. Everyone has gone home. Time to tidy up.'); G.save(store); }
       invalidate(); break;
   }
   render();
 });
 
-// keyboard: space or enter on the desk also clicks
-desk.tabIndex = 0;
-desk.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); G.click(); } });
+// keyboard: space or enter on the scene also clicks
+wrap.tabIndex = 0;
+wrap.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); G.click(); } });

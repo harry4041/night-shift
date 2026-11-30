@@ -12,7 +12,7 @@ const URL = process.env.URL || 'http://localhost:8766/';
   await p.goto(URL); await p.waitForTimeout(300);
   ok('first visit shows How to play', (await p.textContent('#modal')).includes('How to play'));
   await p.click('button[data-a=closeModal]');
-  for (let i = 0; i < 15; i++) await p.click('#desk');
+  for (let i = 0; i < 15; i++) await p.click('#scenewrap');
   ok('clicking the desk earns', await G(G => G.S.c >= 15 && G.S.st.clicks === 15));
   await p.click('.bld[data-v=mop]');
   ok('buy a building', await G(G => G.S.b.mop === 1));
