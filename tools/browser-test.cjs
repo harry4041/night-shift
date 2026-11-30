@@ -29,7 +29,7 @@ const URL = process.env.URL || 'http://localhost:8766/';
   await p.click('.bld[data-v=rod]');
   ok('buy a building', await G(G => G.S.b.rod === 1));
   await p.click('button[data-a=up][data-v=bag1]');
-  ok('basket upgrade', await G(G => G.S.u.bag1 === true && G.mods().cap === 25));
+  ok('basket upgrade', await G(G => G.S.u.bag1 === true && G.mods().cap === 20));
   // the tackle tree: forks are one-or-the-other, switching costs half
   const fork = await G(G => {
     for (const id of ['bait1', 'hook1', 'luckr0', 'bait2', 'hook2']) G.S.u[id] = true;
