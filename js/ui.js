@@ -1,11 +1,12 @@
 // DOM rendering. Panels are rebuilt only when their "signature" (what is shown)
 // changes; numbers and button states update in place every frame through
 // bindings, so nothing gets replaced under the mouse.
-import * as G from './game.js?v=9';
-import { BUILDINGS, UPGRADES, PERKS, ACHIEVEMENTS, FISH, BRANCHES, TREE } from './data.js?v=9';
+import * as G from './game.js?v=10';
+import { BUILDINGS, UPGRADES, PERKS, ACHIEVEMENTS, FISH, BRANCHES, TREE, VARIANTS } from './data.js?v=10';
+import { fishArt } from './fishart.js?v=10';
 
 const fmt = G.fmt;
-export const VERSION = '9 · big bites';
+export const VERSION = '10 · shiny and golden fish';
 export const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // ---------------------------------------------------------------- binding machinery
@@ -212,30 +213,38 @@ function tabChat(S) {
   });
 }
 
-// the trophy wall: one mounted plaque per species with your record catch
-function fishSvg(f, got) {
-  const body = got ? f.col : '#15100c', ink = got ? '#2b1d2a' : '#000', w = 100, h = Math.round(100 / f.shape) + 4;
-  const mid = h / 2, top = 2, bot = h - 2;
-  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-    <path d="M4,${mid} Q30,${top} 70,${mid - h * 0.18} L96,${top + 1} L89,${mid} L96,${bot - 1} L70,${mid + h * 0.18} Q30,${bot} 4,${mid} Z" fill="${body}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>
-    ${got ? `<path d="M10,${mid - 2} Q32,${top + 3} 64,${mid - h * 0.16}" fill="none" stroke="#ffffff" stroke-opacity=".45" stroke-width="2"/><circle cx="14" cy="${mid - 2}" r="2.6" fill="${ink}"/>` : ''}
-  </svg>`;
-}
+// the trophy wall: one mounted plaque per species; flick through normal / shiny / golden
+const wallView = {};
+export function flipWall(id, d) { wallView[id] = ((wallView[id] | 0) + d + VARIANTS.length) % VARIANTS.length; }
+const hasVariant = (S, f, k) => k === 0 ? (S.caught[f.id] | 0) > 0 : ((S.vars[f.id] || {})[VARIANTS[k].id] | 0) > 0;
+const vName = (vr, f) => vr.name + ' ' + f.name.replace(/^The /, '');
+const oneIn = p => p > 0 ? '1 in ' + fmt(Math.round(1 / p)) : 'never';
 function tabTrophy(S) {
-  const sig = 'trophy|' + FISH.map(f => S.rec[f.id] ? S.rec[f.id].kg.toFixed(3) : '-').join(',') + (M ? M.tier : 0);
+  const sig = 'trophy|' + FISH.map(f => (S.rec[f.id] ? S.rec[f.id].kg.toFixed(3) : '-') + (wallView[f.id] | 0) + VARIANTS.map((v, k) => hasVariant(S, f, k) ? 1 : 0).join('')).join(',') + (M ? M.tier + '|' + M.shiny + '|' + M.golden : '');
   panel('tab', sig, () => {
     const have = FISH.filter(f => S.rec[f.id]).length;
-    let h = `<h3>Trophy wall <span class="r">${have} / ${FISH.length} species · ${V(() => '+' + Math.round(G.wallBonus() * 100) + '% fish value')}</span></h3>
-      <p class="note2">Every fish has a size, and your biggest of each kind is mounted here. Each trophy makes <b>all</b> your fish worth more: the closer your record is to that species' biggest size, the bigger the bonus (up to +${Math.round(5 * 1.3)}% for a monster). Records stay when you found a new village.</p><div class="wall">`;
+    const sets = FISH.reduce((a, f) => a + VARIANTS.filter((v, k) => hasVariant(S, f, k)).length, 0);
+    let h = `<h3>Trophy wall <span class="r">${have} / ${FISH.length} species · ${sets} / ${FISH.length * 3} versions · ${V(() => '+' + Math.round(G.wallBonus() * 100) + '% fish value')}</span></h3>
+      <p class="note2">Your biggest of each kind is mounted here, and every trophy makes <b>all</b> your fish worth more (up to +${Math.round(5 * 1.3)}% for a monster). Any fish can also come up ✨ <b>shiny</b> (×5 value) or 👑 <b>golden</b> (×25): use the arrows on a plaque to flick through the versions you have and the ones still missing.</p><div class="wall">`;
     for (const f of FISH) {
-      const r = S.rec[f.id], biting = M && f.tier <= M.tier;
-      if (!r) { h += `<div class="plaque empty"><div class="mount">${fishSvg(f, false)}</div><b>???</b><small>${biting ? 'Biting now: keep fishing' : 'Needs better bait'}</small></div>`; continue; }
-      const pct = Math.min(1.3, r.kg / f.kg[1]);
-      h += `<div class="plaque ${f.legend ? 'legend' : ''} ${r.kg > f.kg[1] ? 'monster' : ''}"><div class="mount">${fishSvg(f, true)}</div>
-        <b>${esc(f.name)}</b><span class="kg">${G.fmtKg(r.kg)}${r.kg > f.kg[1] ? ' <em>MONSTER</em>' : ''}</span>
-        <div class="size"><i style="width:${Math.min(100, pct / 1.3 * 100).toFixed(0)}%"></i></div>
-        <small>Day ${r.day}${r.village ? ' · ' + esc(r.village) : ''} · caught ×${fmt(S.caught[f.id] | 0)}</small>
-        <small class="bon">+${(5 * pct).toFixed(1)}% · ${fmt(f.v)} coins avg · biggest ${G.fmtKg(f.kg[1])}</small></div>`;
+      const k = wallView[f.id] | 0, vr = VARIANTS[k], got = hasVariant(S, f, k), known = (S.caught[f.id] | 0) > 0, r = S.rec[f.id];
+      const biting = M && f.tier <= M.tier;
+      const dots = VARIANTS.map((v, kk) => `<i class="vd ${hasVariant(S, f, kk) ? 'on' : ''} ${v.id}" title="${v.name}"></i>`).join('');
+      let info;
+      if (!known) info = `<b>???</b><small>${biting ? 'Biting now: keep fishing' : 'Needs better bait'}</small>`;
+      else if (k === 0) {
+        const pct = Math.min(1.3, r.kg / f.kg[1]);
+        info = `<b>${esc(f.name)}</b><span class="kg">${G.fmtKg(r.kg)}${r.kg > f.kg[1] ? ' <em>MONSTER</em>' : ''}</span>
+          <div class="size"><i style="width:${Math.min(100, pct / 1.3 * 100).toFixed(0)}%"></i></div>
+          <small>Day ${r.day}${r.village ? ' · ' + esc(r.village) : ''} · caught ×${fmt(S.caught[f.id] | 0)}</small>
+          <small class="bon">+${(5 * pct).toFixed(1)}% · ${fmt(f.v)} coins avg · biggest ${G.fmtKg(f.kg[1])}</small>`;
+      } else if (got) info = `<b>${vr.icon} ${esc(vName(vr, f))}</b><small>Caught ×${fmt(S.vars[f.id][vr.id])} · worth ×${vr.mult}</small><small class="bon">Chance now: ${oneIn(G.variantChance(vr.id, M))}</small>`;
+      else info = `<b>${vr.icon} ${esc(vName(vr, f))}</b><small>Not caught yet</small><small class="bon">Chance per fish: ${oneIn(G.variantChance(vr.id, M))}</small>`;
+      h += `<div class="plaque ${f.legend ? 'legend' : ''} ${!known ? 'empty' : ''} v-${vr.id} ${got ? 'got' : 'missing'} ${k === 0 && r && r.kg > f.kg[1] ? 'monster' : ''}">
+        <div class="mount"><button class="flip l" data-a="wv" data-v="${f.id}:-1" title="Previous version">‹</button>
+          <img src="${fishArt(f.id, vr.id, !got)}" alt="${got ? esc(k === 0 ? f.name : vName(vr, f)) : 'Not caught yet'}">
+          <button class="flip r" data-a="wv" data-v="${f.id}:1" title="Next version">›</button></div>
+        <div class="vtag">${vr.icon} ${vr.name}</div><div class="dots">${dots}</div>${info}</div>`;
     }
     return h + '</div>';
   });

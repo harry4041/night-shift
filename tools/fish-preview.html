@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>Fish preview</title>
+<style>body{background:#6b4228;margin:0;padding:10px;font:12px sans-serif;color:#fff}.row{display:flex;gap:18px;align-items:center;margin:4px 0}img{image-rendering:pixelated;height:72px}span{width:110px}</style>
+<div id="o"></div>
+<script type="module">
+import { fishArt } from '../js/fishart.js';
+const ids = ['minnow','perch','roach','trout','carp','pike','eel','salmon','char','sturgeon','gtrout','ghost','whiskers','serpent'];
+document.getElementById('o').innerHTML = ids.map(id => `<div class="row"><span>${id}</span>${['normal','shiny','golden'].map(v => `<img src="${fishArt(id, v)}">`).join('')}<img src="${fishArt(id, 'normal', true)}"></div>`).join('');
+document.title = 'done';
+</script>

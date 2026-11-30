@@ -1,10 +1,10 @@
 // Boot, main loop, input and saving.
-import * as G from './game.js?v=9';
-import { render, modal, pop, toast, arm, invalidate, setExport, esc, HOW_TO, updateReel } from './ui.js?v=9';
-import { initScene, drawScene, clickFx, poof, fightFx, W, H, STALL_X, FEET } from './scene.js?v=9';
-import { burst, fancyPop, salePop, banner, flash, shake, bump, confetti } from './fx.js?v=9';
-import { FISH, UPGRADES } from './data.js?v=9';
-import { initBoss, toggleBoss, bossShown, setTabLook } from './boss.js?v=9';
+import * as G from './game.js?v=10';
+import { render, modal, pop, toast, arm, invalidate, setExport, esc, HOW_TO, updateReel, flipWall } from './ui.js?v=10';
+import { initScene, drawScene, clickFx, poof, fightFx, W, H, STALL_X, FEET } from './scene.js?v=10';
+import { burst, fancyPop, salePop, banner, flash, shake, bump, confetti } from './fx.js?v=10';
+import { FISH, UPGRADES } from './data.js?v=10';
+import { initBoss, toggleBoss, bossShown, setTabLook } from './boss.js?v=10';
 
 let store;
 try { store = window.localStorage; store.getItem('x'); } catch { store = { getItem: () => null, setItem: () => { } }; }
@@ -92,11 +92,14 @@ document.addEventListener('click', e => {
       if (tier === 'legend') { banner(`<small>LEGENDARY CATCH</small>${esc(r.best.name)}`, 'legend'); flash(); shake(document.getElementById('stage'), true); }
       else if (tier === 'epic') shake(wrap);
       streak(e.clientX, e.clientY);
-      clickFx(r.best.col, G.S.u.fork_net ? 'net' : G.S.u.fork_fly ? 'fly' : ''); wrap.classList.add('hit'); setTimeout(() => wrap.classList.remove('hit'), 70);
+      clickFx(r.bestVar.col || r.best.col, G.S.u.fork_net ? 'net' : G.S.u.fork_fly ? 'fly' : '');
+      if (r.bestVar.id !== 'normal') showVariant(e.clientX, e.clientY, r.best, r.bestVar);
+      variantToasts(); wrap.classList.add('hit'); setTimeout(() => wrap.classList.remove('hit'), 70);
       while (G.newFish.length) { const f = G.newFish.shift(); toast(`<span class="nf" style="background:${f.col}"></span><b>NEW FISH: ${esc(f.name)}</b> · ${G.fmt(f.v)} coins each`, 'newfish'); }
       break;
     }
     case 'sell': G.goSell(); break;
+    case 'wv': { const [id, d] = v.split(':'); flipWall(id, +d); break; }
     case 'fish': {
       const r = G.clickNote();
       if (r) { toast(`✨ <b>${esc(r.text)}</b>`, 'gold'); fancyPop(e.clientX, e.clientY - 10, r.e.name + '!', 'epic'); burst(e.clientX, e.clientY, { n: 18, chars: ['🪙', '✦'], colors: ['#ffd24a', '#fff3b0'], spread: 100, up: 60, size: 16, life: 1200 }); flash('rgba(255,214,107,.3)'); }
@@ -174,11 +177,31 @@ function showFight(ev) {
     return;
   }
   const i = FISH.indexOf(ev.f), tier = ev.f.legend ? 'legend' : i >= 8 ? 'epic' : 'rare';
-  banner(`<small>${ev.monster ? 'MONSTER LANDED' : 'LANDED'}</small>${esc(ev.f.name)} · ${G.fmtKg(ev.kg)}`, ev.f.legend ? 'legend' : '');
+  banner(`<small>${ev.monster ? 'MONSTER LANDED' : 'LANDED'}</small>${ev.vr && ev.vr.id !== 'normal' ? ev.vr.icon + ' ' + ev.vr.name + ' ' : ''}${esc(ev.f.name)} · ${G.fmtKg(ev.kg)}`, ev.f.legend || (ev.vr && ev.vr.id === 'golden') ? 'legend' : '');
+  variantToasts();
   confetti(x, y - 20, true);
   if (tier !== 'rare') flash();
   shake(document.getElementById('stage'), ev.f.legend || ev.monster);
   fancyPop(x, y - 30, '+' + G.fmt(ev.v) + ' in the basket', tier);
   if (ev.first) toast(`<span class="nf" style="background:${ev.f.col}"></span><b>NEW FISH: ${esc(ev.f.name)}</b> · landed in a fight!`, 'newfish');
   else if (ev.record) toast(`🏆 <b>New record: ${esc(ev.f.name)} ${G.fmtKg(ev.kg)}</b> · trophy wall bonus now +${Math.round(G.wallBonus() * 100)}%`, 'gold');
+}
+
+// shiny and golden catches get their own show
+function showVariant(x, y, f, vr) {
+  if (vr.id === 'golden') {
+    banner(`<small>GOLDEN FISH</small>👑 ${esc(f.name)}`, 'legend');
+    flash('rgba(255,214,107,.4)'); shake(document.getElementById('stage'), true);
+    burst(x, y, { n: 26, chars: ['🪙', '✦', '★'], colors: ['#ffd24a', '#fff3b0', '#ffe08a'], spread: 130, up: 70, size: 18, life: 1400 });
+  } else {
+    setTimeout(() => fancyPop(x, y - 45, '✨ SHINY ' + f.name.replace(/^The /, '') + '!', 'epic'), 120);
+    burst(x, y, { n: 16, chars: ['✦', '✧', '⋆'], colors: ['#9fe8ff', '#ffd6f0', '#ffffff'], spread: 90, up: 40, size: 16, life: 1100 });
+    flash('rgba(159,232,255,.25)');
+  }
+}
+function variantToasts() {
+  while (G.newVariants.length) {
+    const nv = G.newVariants.shift();
+    if (nv.first) toast(`${nv.vr.icon} <b>NEW for the trophy wall: ${nv.vr.name} ${esc(nv.f.name.replace(/^The /, ''))}</b> · worth ×${nv.vr.mult}`, nv.vr.id === 'golden' ? 'gold' : 'newfish');
+  }
 }

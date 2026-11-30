@@ -167,7 +167,7 @@ main { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(340px, 1.
 .plaque::before { left: 7px; } .plaque::after { right: 7px; }
 .plaque .mount { width: 100%; height: 54px; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(0,0,0,.22), transparent 70%); border-radius: 6px; }
 .plaque svg { width: 88%; max-height: 50px; filter: drop-shadow(0 2px 0 rgba(0,0,0,.35)); }
-.plaque b { font: 700 13px "Pixelify Sans", var(--font); font-variant-ligatures: none; }
+.plaque b { font: 700 13px var(--font); }
 .plaque .kg { font: 700 18px "Pixelify Sans", var(--mono); color: #ffe08a; text-shadow: 0 2px 0 #3a2416; font-variant-ligatures: none; }
 .plaque .kg em { font-style: normal; font-size: 10px; color: #ff8a6a; letter-spacing: 1px; display: block; }
 .plaque small { font-size: 10.5px; color: #e9d9b5; opacity: .85; }
@@ -302,3 +302,21 @@ main { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(340px, 1.
 #reel.danger .rtime i { background: #e0574b; }
 .fpop.warn { color: #ffab9a; }
 @media (prefers-reduced-motion: reduce) { #reel .rt, #reel .rfish { animation: none; } }
+
+/* trophy wall: pixel fish and version flipping */
+.plaque .mount { position: relative; height: 70px; }
+.plaque .mount img { height: 60px; max-width: 78%; image-rendering: pixelated; object-fit: contain; filter: drop-shadow(0 2px 0 rgba(0,0,0,.35)); }
+.plaque .flip { position: absolute; top: 50%; transform: translateY(-50%); width: 22px; height: 30px; padding: 0; font: 700 18px "Pixelify Sans", var(--mono); color: #f6e7c8; background: rgba(42,23,12,.55); border: 1px solid #2a170c; border-radius: 6px; }
+.plaque .flip:hover { background: rgba(42,23,12,.85); }
+.plaque .flip.l { left: 0; } .plaque .flip.r { right: 0; }
+.plaque .vtag { font: 700 10px "Pixelify Sans", var(--mono); letter-spacing: 1px; text-transform: uppercase; color: #e9d9b5; font-variant-ligatures: none; }
+.plaque .dots { display: flex; gap: 4px; justify-content: center; }
+.plaque .vd { width: 8px; height: 8px; border-radius: 50%; border: 1px solid #2a170c; background: rgba(0,0,0,.35); }
+.plaque .vd.on.normal { background: #e9d9b5; } .plaque .vd.on.shiny { background: #9fe8ff; box-shadow: 0 0 5px #9fe8ff; } .plaque .vd.on.golden { background: #ffd24a; box-shadow: 0 0 5px #ffd24a; }
+.plaque.v-shiny { box-shadow: inset 0 0 0 2px #9fe8ff, 0 0 12px rgba(159,232,255,.35), 0 3px 0 rgba(0,0,0,.35); }
+.plaque.v-golden { box-shadow: inset 0 0 0 2px #ffd24a, 0 0 14px rgba(255,210,74,.45), 0 3px 0 rgba(0,0,0,.35); }
+.plaque.v-shiny.got .mount img { animation: glint 2s ease-in-out infinite; }
+.plaque.v-golden.got .mount img { animation: glintg 2s ease-in-out infinite; }
+@keyframes glint { 50% { filter: drop-shadow(0 0 6px #9fe8ff) brightness(1.15); } }
+@keyframes glintg { 50% { filter: drop-shadow(0 0 7px #ffd24a) brightness(1.15); } }
+.plaque.missing:not(.empty) .mount img { opacity: .8; }

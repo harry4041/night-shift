@@ -92,6 +92,28 @@ const URL = process.env.URL || 'http://localhost:8766/';
   await p.waitForTimeout(200);
   await p.click('button[data-a=tab][data-v=reboot]');
   await p.click('button[data-a=reboot]'); await p.waitForTimeout(100); await p.click('button[data-a=reboot]');
+  // shiny / golden variants
+  const vt = await G(G => {
+    const m = G.mods(), r = G.rng.r;
+    G.rng.r = () => 0; const a = G.rollVariant(m).id;
+    G.rng.r = () => 0.005; const b = G.rollVariant(m).id;
+    G.rng.r = () => 0.5; const c = G.rollVariant(m).id;
+    G.rng.r = r;
+    G.S.caught.trout = (G.S.caught.trout | 0) + 1; G.S.rec.trout = G.S.rec.trout || { kg: 2, day: 1, village: 'x' };
+    G.S.vars.trout = { shiny: 2, golden: 0 };
+    const saved = G.sanitize(JSON.parse(JSON.stringify(G.S)));
+    return { a, b, c, kept: saved.vars.trout.shiny === 2 };
+  });
+  ok('variant rolls: golden, shiny, normal; kept in saves ' + JSON.stringify(vt), vt.a === 'golden' && vt.b === 'shiny' && vt.c === 'normal' && vt.kept);
+  await p.click('button[data-a=tab][data-v=trophy]');
+  await p.waitForTimeout(150);
+  const plaque = p.locator('.plaque', { has: p.locator('button[data-v="trout:1"]') });
+  await plaque.locator('button[data-v="trout:1"]').click();
+  await p.waitForTimeout(150);
+  ok('flip to the shiny trout', (await plaque.locator('img').getAttribute('alt')) === 'Shiny Trout');
+  await plaque.locator('button[data-v="trout:1"]').click();
+  await p.waitForTimeout(150);
+  ok('golden trout not caught yet shows a silhouette', (await plaque.locator('img').getAttribute('alt')) === 'Not caught yet' && (await plaque.textContent()).includes('Chance per fish'));
   ok('records stay in the new village', await G(G => !!G.S.rec.pike));
   ok('new village gives heritage', await G(G => G.S.fw.pts === 9 && G.S.fw.reboots === 1 && G.S.b.rod === 0 && G.companyName() === 'Willowmere'));
   await p.click('button[data-a=tab][data-v=reboot]');

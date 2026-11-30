@@ -43,6 +43,13 @@ export const FISH = [
   { id: 'serpent', name: 'The Lake Serpent', v: 2e6, w: 0.004, tier: 6, col: '#5fd0b0', kg: [200, 900], shape: 5.5, legend: true },
 ];
 export const BASKET_START = 10;
+// variants: any fish can come up shiny or golden; worth more, collected on the trophy wall
+export const VARIANTS = [
+  { id: 'normal', name: 'Normal', icon: '🐟', mult: 1, chance: 0 },
+  { id: 'shiny', name: 'Shiny', icon: '✨', mult: 5, chance: 0.01, col: '#9fe8ff' },
+  { id: 'golden', name: 'Golden', icon: '👑', mult: 25, chance: 0.001, col: '#ffd24a' },
+];
+export const FIGHT_VARIANT_BOOST = 3; // big bites are 3x as likely to be shiny or golden
 // big bites: chance per cast before upgrades, time to land it, and how far one tap reels
 export const BIG_BITE = 0.03, FIGHT_TIME = 10, REEL_TAP = 0.09;
 // sizes: kg = min + (max-min)·r² (big ones are rare), 2% chance of a monster (+30%).
@@ -76,6 +83,7 @@ export const BRANCHES = [
   { id: 'carry', name: 'Carrying', icon: '🎒' },
   { id: 'sell', name: 'Selling', icon: '💰' },
   { id: 'reel', name: 'Reeling', icon: '🎯' },
+  { id: 'shine', name: 'Treasures', icon: '✨' },
 ];
 const hooks = n => m => { m.hooks = Math.max(m.hooks, n); };
 const cap = n => m => { m.cap = Math.max(m.cap, n); };
@@ -162,6 +170,16 @@ const TREE_DEF = {
     N('reel7', 'Trophy net', '🥅', 'Landed fish are even bigger, and monsters ×2 as likely.', 1e10, m => { m.fightSize = 1; }, null, '', 'Room for a whale.'),
     N('reel8', 'Auto-reel', '⚙️', 'The reel winds itself in slowly during fights.', 1e12, m => { m.autoReel = 0.12; }, null, '', 'Clockwork and patience.'),
   ],
+  shine: [
+    N('shine1', 'Magpie eye', '👀', 'Shiny fish turn up ×2 as often.', 5e3, m => { m.shiny *= 2; }, S => S.st.fishAll >= 100, 'Catch 100 fish', 'Ooh, sparkly.'),
+    N('shine2', 'Gold dust bait', '🪙', 'Golden fish turn up ×2 as often.', 5e4, m => { m.golden *= 2; }, null, '', 'Expensive to make, but worth it.'),
+    N('shine3', 'Rainbow lure', '🌈', 'Shiny fish turn up ×2 as often.', 1e6, m => { m.shiny *= 2; }, null, '', 'Every colour at once.'),
+    [N('fork_glitter', 'Glitter', '💎', 'Shiny fish turn up ×3 as often.', 5e7, m => { m.shiny *= 3; }, null, '', 'Pretty things come in threes.'),
+     N('fork_treasure', 'Treasure hunter', '🗝️', 'Golden fish turn up ×3 as often.', 5e7, m => { m.golden *= 3; }, null, '', 'X marks the spot.')],
+    N('shine4', 'Prism', '🔷', 'Shiny fish turn up ×2 as often.', 1e9, m => { m.shiny *= 2; }, null, '', ''),
+    N('shine5', 'Midas touch', '👑', 'Golden fish turn up ×2 as often.', 1e11, m => { m.golden *= 2; }, null, '', 'Careful what you wish for.'),
+    N('shine6', "Collector's eye", '🧐', 'Shiny and golden fish both turn up ×1.5 as often.', 1e13, m => { m.shiny *= 1.5; m.golden *= 1.5; }, null, '', 'You know exactly what to look for.'),
+  ],
 };
 // flatten into UPGRADES: each node needs any node of the step before it in its branch
 export const TREE = {};
@@ -246,6 +264,11 @@ for (const b of BUILDINGS) OWN_AT.forEach((at, k) => A(`own_${b.id}_${at}`,
 [['Keen', 100], ['Good catch', 1000], ['Master angler', 10000], ['Fish for days', 100000]].forEach(([n, x], k) => A(`clk${k}`, n, `Catch ${x.toLocaleString('en-GB')} fish yourself.`, S => S.st.fishAll >= x));
 [['Market day', 1], ['Regular', 25], ['Known by name', 250], ['Part of the furniture', 2500]].forEach(([n, x], k) => A(`trip${k}`, n, `Sell your catch ${x} time${x > 1 ? 's' : ''}.`, S => S.st.tripsAll >= x));
 [['Collector', 4], ['Naturalist', 8], ['Every fish in the lake', 14]].forEach(([n, x], k) => A(`spec${k}`, n, `Catch ${x} different kinds of fish.`, S => Object.keys(S.caught).length >= x));
+A('var1', 'Shiny!', 'Catch a shiny fish.', S => Object.values(S.vars || {}).some(v => v.shiny > 0));
+A('var2', 'Pure gold', 'Catch a golden fish.', S => Object.values(S.vars || {}).some(v => v.golden > 0));
+A('var3', 'Full set', 'Catch the normal, shiny and golden version of one kind of fish.', S => Object.entries(S.vars || {}).some(([k, v]) => v.shiny > 0 && v.golden > 0 && (S.caught[k] | 0) > 0));
+A('var4', 'Shiny collection', 'Catch a shiny version of every kind of fish.', S => FISH.every(f => (S.vars?.[f.id]?.shiny | 0) > 0));
+A('var5', 'The complete wall', 'Catch every kind of fish in all three versions.', S => FISH.every(f => (S.vars?.[f.id]?.shiny | 0) > 0 && (S.vars?.[f.id]?.golden | 0) > 0));
 A('legend1', 'Old Whiskers', 'Catch the legendary catfish.', S => (S.caught.whiskers | 0) > 0);
 A('legend2', 'Here be serpents', 'Catch the Lake Serpent.', S => (S.caught.serpent | 0) > 0);
 [['Fish on!', 1], ['Wrestler', 25], ['Old man and the lake', 100]].forEach(([n, x], k) => A(`fight${k}`, n, `Reel in ${x} big bite${x > 1 ? 's' : ''}.`, S => S.st.fightsWonAll >= x));
