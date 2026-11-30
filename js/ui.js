@@ -5,6 +5,7 @@ import * as G from './game.js';
 import { BUILDINGS, UPGRADES, PERKS, ACHIEVEMENTS, FISH } from './data.js';
 
 const fmt = G.fmt;
+export const VERSION = '4 · the fishmonger update';
 export const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // ---------------------------------------------------------------- binding machinery
@@ -246,6 +247,7 @@ function tabOpt(S) {
       <div class="row"><button data-a="save">Save now</button><button data-a="export">Export save</button><button data-a="import">Import save</button></div>
       <textarea id="saveText" placeholder="Paste a save code here and press Import" spellcheck="false">${esc(exportText)}</textarea>
       <p class="note2">While the tab is closed you keep earning at ${V(() => M.offline >= 1 ? 'full speed for up to 24 h' : 'half speed for up to 8 h')}.</p></div>
+    <p class="note2">Version: ${VERSION}. If this looks out of date, refresh the page with Ctrl+F5.</p>
     <div class="sec"><h3>Danger</h3><button data-a="wipe" class="danger">${isArmed('wipe') ? 'Click again: this deletes EVERYTHING' : 'Wipe save and start over'}</button></div>`);
 }
 
