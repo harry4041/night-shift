@@ -159,6 +159,25 @@ main { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(340px, 1.
 .chosen { font-size: 11.5px; color: var(--dim); }
 .doneall { color: var(--good); font-size: 12px; }
 
+/* trophy wall */
+.wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.plaque { position: relative; text-align: center; padding: 10px 8px 8px; border-radius: 10px; color: #f6e7c8;
+  background: linear-gradient(180deg, #8a5a36, #6b4228); border: 3px solid #3a2416; box-shadow: inset 0 0 0 2px #a8724a, 0 3px 0 rgba(0,0,0,.35); display: flex; flex-direction: column; gap: 2px; align-items: center; }
+.plaque::before, .plaque::after { content: ""; position: absolute; top: 6px; width: 5px; height: 5px; border-radius: 50%; background: #e0b85a; box-shadow: 0 1px 0 #3a2416; }
+.plaque::before { left: 7px; } .plaque::after { right: 7px; }
+.plaque .mount { width: 100%; height: 54px; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(0,0,0,.22), transparent 70%); border-radius: 6px; }
+.plaque svg { width: 88%; max-height: 50px; filter: drop-shadow(0 2px 0 rgba(0,0,0,.35)); }
+.plaque b { font: 700 13px "Pixelify Sans", var(--font); font-variant-ligatures: none; }
+.plaque .kg { font: 700 18px "Pixelify Sans", var(--mono); color: #ffe08a; text-shadow: 0 2px 0 #3a2416; font-variant-ligatures: none; }
+.plaque .kg em { font-style: normal; font-size: 10px; color: #ff8a6a; letter-spacing: 1px; display: block; }
+.plaque small { font-size: 10.5px; color: #e9d9b5; opacity: .85; }
+.plaque small.bon { color: #9fe0a0; opacity: 1; }
+.plaque .size { width: 80%; height: 4px; background: rgba(0,0,0,.35); border-radius: 2px; overflow: hidden; }
+.plaque .size i { display: block; height: 100%; background: #ffe08a; }
+.plaque.empty { background: linear-gradient(180deg, #4a3424, #3a2818); box-shadow: inset 0 0 0 2px #5a4030; color: #a89478; }
+.plaque.legend { border-color: #c9962a; box-shadow: inset 0 0 0 2px #ffe08a, 0 0 14px rgba(255,214,107,.4), 0 3px 0 rgba(0,0,0,.35); }
+.plaque.monster .kg { animation: wob .3s ease-in-out infinite alternate; display: inline-block; }
+
 /* tabs */
 #tabs { display: flex; gap: 4px; flex-wrap: wrap; }
 #tabs button { font-size: 12px; padding: 3px 10px; }

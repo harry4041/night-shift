@@ -1,11 +1,11 @@
 // DOM rendering. Panels are rebuilt only when their "signature" (what is shown)
 // changes; numbers and button states update in place every frame through
 // bindings, so nothing gets replaced under the mouse.
-import * as G from './game.js?v=7';
-import { BUILDINGS, UPGRADES, PERKS, ACHIEVEMENTS, FISH, BRANCHES, TREE } from './data.js?v=7';
+import * as G from './game.js?v=8';
+import { BUILDINGS, UPGRADES, PERKS, ACHIEVEMENTS, FISH, BRANCHES, TREE } from './data.js?v=8';
 
 const fmt = G.fmt;
-export const VERSION = '7 · pizazz';
+export const VERSION = '8 · the trophy wall';
 export const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // ---------------------------------------------------------------- binding machinery
@@ -183,18 +183,17 @@ function shop() {
 // ---------------------------------------------------------------- tabs
 export const seen = { chat: 0 };
 function tabList(S) {
-  const t = [['chat', 'Gossip'], ['fish', 'Fish log'], ['stats', 'Stats'], ['ach', 'Achievements']];
+  const t = [['trophy', '🏆 Trophy wall'], ['stats', 'Stats'], ['ach', 'Achievements']];
   if (G.rebootGain() >= 1 || S.fw.reboots > 0) t.push(['reboot', 'New village']);
   t.push(['opt', 'Options']);
   return t;
 }
 function tabs() {
   const S = G.S, list = tabList(S);
-  if (!list.find(t => t[0] === S.opt.tab)) S.opt.tab = 'chat';
-  if (S.opt.tab === 'chat') seen.chat = S.chat.length ? S.chat[0].text : 0;
+  if (!list.find(t => t[0] === S.opt.tab)) S.opt.tab = 'trophy';
   panel('tabs', list.map(t => t[0]).join(','), () => list.map(([id, l]) =>
-    `<button data-a="tab" data-v="${id}"${CL(() => G.S.opt.tab === id, 'on')}>${l}${id === 'chat' ? `<span class="dot">${V(() => G.S.chat.length && G.S.chat[0].text !== seen.chat ? ' •' : '')}</span>` : ''}${id === 'reboot' ? `<span class="dot">${V(() => G.rebootGain() >= 1 ? ' +' + fmt(G.rebootGain()) : '')}</span>` : ''}</button>`).join(''));
-  ({ chat: tabChat, fish: tabFish, stats: tabStats, ach: tabAch, reboot: tabReboot, opt: tabOpt })[S.opt.tab](S);
+    `<button data-a="tab" data-v="${id}"${CL(() => G.S.opt.tab === id, 'on')}>${l}${id === 'reboot' ? `<span class="dot">${V(() => G.rebootGain() >= 1 ? ' +' + fmt(G.rebootGain()) : '')}</span>` : ''}</button>`).join(''));
+  ({ trophy: tabTrophy, stats: tabStats, ach: tabAch, reboot: tabReboot, opt: tabOpt })[S.opt.tab](S);
 }
 
 const COLOURS = ['#c0703c', '#4f8cc9', '#8c6bc8', '#3e9a6e', '#c24f6b', '#b8962e', '#5a6b8c'];
@@ -213,16 +212,30 @@ function tabChat(S) {
   });
 }
 
-function tabFish(S) {
-  const seen = FISH.filter(f => S.caught[f.id]).length;
-  panel('tab', 'fish|' + FISH.map(f => S.caught[f.id] ? 1 : 0).join('') + (M ? M.tier : 0), () => {
-    let h = `<h3>Fish log <span class="r">${seen} / ${FISH.length} kinds caught</span></h3>
-      <p class="note2">Better bait (in Upgrades) lets rarer fish bite; Patience makes them bite more often. Values are before your fish value upgrades.</p><div class="fishlog">`;
+// the trophy wall: one mounted plaque per species with your record catch
+function fishSvg(f, got) {
+  const body = got ? f.col : '#15100c', ink = got ? '#2b1d2a' : '#000', w = 100, h = Math.round(100 / f.shape) + 4;
+  const mid = h / 2, top = 2, bot = h - 2;
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+    <path d="M4,${mid} Q30,${top} 70,${mid - h * 0.18} L96,${top + 1} L89,${mid} L96,${bot - 1} L70,${mid + h * 0.18} Q30,${bot} 4,${mid} Z" fill="${body}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>
+    ${got ? `<path d="M10,${mid - 2} Q32,${top + 3} 64,${mid - h * 0.16}" fill="none" stroke="#ffffff" stroke-opacity=".45" stroke-width="2"/><circle cx="14" cy="${mid - 2}" r="2.6" fill="${ink}"/>` : ''}
+  </svg>`;
+}
+function tabTrophy(S) {
+  const sig = 'trophy|' + FISH.map(f => S.rec[f.id] ? S.rec[f.id].kg.toFixed(3) : '-').join(',') + (M ? M.tier : 0);
+  panel('tab', sig, () => {
+    const have = FISH.filter(f => S.rec[f.id]).length;
+    let h = `<h3>Trophy wall <span class="r">${have} / ${FISH.length} species · ${V(() => '+' + Math.round(G.wallBonus() * 100) + '% fish value')}</span></h3>
+      <p class="note2">Every fish has a size, and your biggest of each kind is mounted here. Each trophy makes <b>all</b> your fish worth more: the closer your record is to that species' biggest size, the bigger the bonus (up to +${Math.round(5 * 1.3)}% for a monster). Records stay when you found a new village.</p><div class="wall">`;
     for (const f of FISH) {
-      const got = S.caught[f.id] | 0, biting = M && f.tier <= M.tier;
-      h += `<div class="fl ${got ? '' : 'un'} ${f.legend ? 'leg' : ''}"><span class="dot" style="background:${got ? f.col : 'transparent'}"></span>
-        <div><b>${got ? esc(f.name) : '???'}</b><small>${got ? fmt(f.v) + ' coins each' : biting ? 'biting now, keep fishing' : 'needs better bait'}</small></div>
-        <span class="v">${got ? V(() => '×' + fmt(G.S.caught[f.id] | 0)) : ''}</span></div>`;
+      const r = S.rec[f.id], biting = M && f.tier <= M.tier;
+      if (!r) { h += `<div class="plaque empty"><div class="mount">${fishSvg(f, false)}</div><b>???</b><small>${biting ? 'Biting now: keep fishing' : 'Needs better bait'}</small></div>`; continue; }
+      const pct = Math.min(1.3, r.kg / f.kg[1]);
+      h += `<div class="plaque ${f.legend ? 'legend' : ''} ${r.kg > f.kg[1] ? 'monster' : ''}"><div class="mount">${fishSvg(f, true)}</div>
+        <b>${esc(f.name)}</b><span class="kg">${G.fmtKg(r.kg)}${r.kg > f.kg[1] ? ' <em>MONSTER</em>' : ''}</span>
+        <div class="size"><i style="width:${Math.min(100, pct / 1.3 * 100).toFixed(0)}%"></i></div>
+        <small>Day ${r.day}${r.village ? ' · ' + esc(r.village) : ''} · caught ×${fmt(S.caught[f.id] | 0)}</small>
+        <small class="bon">+${(5 * pct).toFixed(1)}% · ${fmt(f.v)} coins avg · biggest ${G.fmtKg(f.kg[1])}</small></div>`;
     }
     return h + '</div>';
   });
@@ -348,7 +361,8 @@ export const HOW_TO = `<h2>Welcome to Lantern Lake</h2>
 <ul>
 <li><b>Click the lake</b> to catch fish. They go in your basket, which only holds so many.</li>
 <li>When it's full, press <b>Sell</b> (or click the fishmonger's stall): you walk over, sell your catch for coins and walk back.</li>
-<li>Upgrades give you a <b>bigger basket</b>, <b>better bait</b> for rarer fish, <b>nets</b> to catch more at once, <b>boots</b> to walk faster and <b>better prices</b>. The <b>Fish log</b> shows every kind you've caught.</li>
+<li>Upgrades give you a <b>bigger basket</b>, <b>better bait</b> for rarer fish, <b>nets</b> to catch more at once, <b>boots</b> to walk faster and <b>better prices</b>.</li>
+<li>Every fish has a size. Your biggest of each kind goes on the <b>Trophy wall</b>, and every trophy makes all your fish worth more.</li>
 <li><b>Buy buildings</b> on the right: fishing friends, rowboats, a jetty, a bakery, an inn and more. They earn coins every second on their own, even while you're away, and appear in the village.</li>
 <li><b>Buy upgrades</b> (top right) whenever you can: most of them make something ×2.</li>
 <li>Now and then a <b>golden fish</b> jumps out of the water. Click it quickly for a bonus.</li>

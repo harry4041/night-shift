@@ -44,8 +44,16 @@ const URL = process.env.URL || 'http://localhost:8766/';
   ok('van: keep fishing while it drives ' + JSON.stringify(vanT), vanT.van && vanT.cargo === 42.5 && vanT.fished);
   await G(G => { G.S.trip = null; delete G.S.u.fork_van; for (const id of ['bait1', 'hook1', 'luckr0', 'bait2', 'hook2', 'fork_net']) delete G.S.u[id]; G.S.bag = { n: 0, v: 0 }; });
   ok('fish log lists what was caught', (await G(G => Object.keys(G.S.caught).length)) >= 1);
-  await p.click('button[data-a=tab][data-v=fish]');
-  ok('fish log tab', (await p.textContent('#tab')).includes('Fish log'));
+  await p.click('button[data-a=tab][data-v=trophy]');
+  ok('trophy wall tab shows plaques', (await p.textContent('#tab')).includes('Trophy wall') && (await p.locator('.plaque:not(.empty)').count()) >= 1);
+  const tw = await G(G => {
+    delete G.S.rec.pike; const before = G.wallBonus(); G.S.rec.pike = { kg: 15, day: 1, village: 'x' }; const after = G.wallBonus();
+    // sizes keep the average price: 4000 minnows should sell for about 4000 coins before bonuses
+    let sum = 0; const n = 4000, f = { v: 1, kg: [0.02, 0.08], mean: 0.02 + 0.06 / 3 };
+    for (let i = 0; i < n; i++) sum += G.rollKg(f) / f.mean;
+    return { add: after - before, avg: sum / n };
+  });
+  ok('records raise the wall bonus and sizes keep the average ' + JSON.stringify(tw), Math.abs(tw.add - 0.05) < 1e-9 && tw.avg > 0.95 && tw.avg < 1.08);
   await p.click('button[data-a=qty][data-v="10"]'); await p.click('.bld[data-v=rod]');
   ok('buy ×10', await G(G => G.S.b.rod === 11));
   await p.click('button[data-a=qty][data-v="1"]');
@@ -73,6 +81,7 @@ const URL = process.env.URL || 'http://localhost:8766/';
   await p.waitForTimeout(200);
   await p.click('button[data-a=tab][data-v=reboot]');
   await p.click('button[data-a=reboot]'); await p.waitForTimeout(100); await p.click('button[data-a=reboot]');
+  ok('records stay in the new village', await G(G => !!G.S.rec.pike));
   ok('new village gives heritage', await G(G => G.S.fw.pts === 9 && G.S.fw.reboots === 1 && G.S.b.rod === 0 && G.companyName() === 'Willowmere'));
   await p.click('button[data-a=tab][data-v=reboot]');
   await p.click('button[data-a=perk][data-v=quick]');

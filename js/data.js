@@ -27,22 +27,28 @@ export const BUILDINGS = [
 // v: coins each, w: how often it bites, tier: which bait it needs.
 // Rarer fish (higher index) get more likely with Patience upgrades.
 export const FISH = [
-  { id: 'minnow', name: 'Minnow', v: 1, w: 100, tier: 0, col: '#c9d4dc' },
-  { id: 'perch', name: 'Perch', v: 3, w: 45, tier: 0, col: '#9fd05a' },
-  { id: 'roach', name: 'Roach', v: 7, w: 30, tier: 1, col: '#e8b0a0' },
-  { id: 'trout', name: 'Trout', v: 18, w: 14, tier: 1, col: '#f2a8c8' },
-  { id: 'carp', name: 'Carp', v: 45, w: 7, tier: 2, col: '#e0b050' },
-  { id: 'pike', name: 'Pike', v: 120, w: 3.5, tier: 2, col: '#7fbf6a' },
-  { id: 'eel', name: 'Eel', v: 320, w: 1.8, tier: 3, col: '#8a8f6a' },
-  { id: 'salmon', name: 'Salmon', v: 900, w: 0.9, tier: 3, col: '#ff9a7a' },
-  { id: 'char', name: 'Arctic char', v: 2600, w: 0.45, tier: 4, col: '#ff7a5a' },
-  { id: 'sturgeon', name: 'Sturgeon', v: 8000, w: 0.22, tier: 4, col: '#b0b8c8' },
-  { id: 'gtrout', name: 'Golden trout', v: 26000, w: 0.09, tier: 5, col: '#ffd24a' },
-  { id: 'ghost', name: 'Ghost carp', v: 90000, w: 0.035, tier: 5, col: '#e8f4ff' },
-  { id: 'whiskers', name: 'Old Whiskers', v: 4e5, w: 0.012, tier: 6, col: '#c9a070', legend: true },
-  { id: 'serpent', name: 'The Lake Serpent', v: 2e6, w: 0.004, tier: 6, col: '#5fd0b0', legend: true },
+  { id: 'minnow', name: 'Minnow', v: 1, w: 100, tier: 0, col: '#c9d4dc', kg: [0.02, 0.08], shape: 2.4 },
+  { id: 'perch', name: 'Perch', v: 3, w: 45, tier: 0, col: '#9fd05a', kg: [0.2, 1.5], shape: 2.1 },
+  { id: 'roach', name: 'Roach', v: 7, w: 30, tier: 1, col: '#e8b0a0', kg: [0.2, 1.2], shape: 2.3 },
+  { id: 'trout', name: 'Trout', v: 18, w: 14, tier: 1, col: '#f2a8c8', kg: [0.5, 4], shape: 2.6 },
+  { id: 'carp', name: 'Carp', v: 45, w: 7, tier: 2, col: '#e0b050', kg: [2, 20], shape: 2.0 },
+  { id: 'pike', name: 'Pike', v: 120, w: 3.5, tier: 2, col: '#7fbf6a', kg: [2, 15], shape: 3.4 },
+  { id: 'eel', name: 'Eel', v: 320, w: 1.8, tier: 3, col: '#8a8f6a', kg: [0.5, 4], shape: 5.0 },
+  { id: 'salmon', name: 'Salmon', v: 900, w: 0.9, tier: 3, col: '#ff9a7a', kg: [3, 20], shape: 2.8 },
+  { id: 'char', name: 'Arctic char', v: 2600, w: 0.45, tier: 4, col: '#ff7a5a', kg: [1, 8], shape: 2.6 },
+  { id: 'sturgeon', name: 'Sturgeon', v: 8000, w: 0.22, tier: 4, col: '#b0b8c8', kg: [20, 150], shape: 3.6 },
+  { id: 'gtrout', name: 'Golden trout', v: 26000, w: 0.09, tier: 5, col: '#ffd24a', kg: [0.5, 5], shape: 2.6 },
+  { id: 'ghost', name: 'Ghost carp', v: 90000, w: 0.035, tier: 5, col: '#e8f4ff', kg: [5, 30], shape: 2.0 },
+  { id: 'whiskers', name: 'Old Whiskers', v: 4e5, w: 0.012, tier: 6, col: '#c9a070', kg: [40, 120], shape: 2.6, legend: true },
+  { id: 'serpent', name: 'The Lake Serpent', v: 2e6, w: 0.004, tier: 6, col: '#5fd0b0', kg: [200, 900], shape: 5.5, legend: true },
 ];
 export const BASKET_START = 10;
+// sizes: kg = min + (max-min)·r² (big ones are rare), 2% chance of a monster (+30%).
+// A fish's price scales with its weight against the average one, so the average is unchanged.
+export const MONSTER = 0.02;
+for (const f of FISH) f.mean = f.kg[0] + (f.kg[1] - f.kg[0]) / 3;
+// the trophy wall: each species' record adds up to TROPHY_BONUS to all fish value (record / biggest normal size, max 1.3)
+export const TROPHY_BONUS = 0.05;
 export const WALK_TIME = 3.5; // seconds each way to the fishmonger, before upgrades
 
 // ---------------------------------------------------------------- upgrades

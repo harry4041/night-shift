@@ -1,10 +1,10 @@
 // Boot, main loop, input and saving.
-import * as G from './game.js?v=7';
-import { render, modal, pop, toast, arm, invalidate, setExport, esc, HOW_TO } from './ui.js?v=7';
-import { initScene, drawScene, clickFx, poof, W, H, STALL_X, FEET } from './scene.js?v=7';
-import { burst, fancyPop, salePop, banner, flash, shake, bump, confetti } from './fx.js?v=7';
-import { FISH, UPGRADES } from './data.js?v=7';
-import { initBoss, toggleBoss, bossShown, setTabLook } from './boss.js?v=7';
+import * as G from './game.js?v=8';
+import { render, modal, pop, toast, arm, invalidate, setExport, esc, HOW_TO } from './ui.js?v=8';
+import { initScene, drawScene, clickFx, poof, W, H, STALL_X, FEET } from './scene.js?v=8';
+import { burst, fancyPop, salePop, banner, flash, shake, bump, confetti } from './fx.js?v=8';
+import { FISH, UPGRADES } from './data.js?v=8';
+import { initBoss, toggleBoss, bossShown, setTabLook } from './boss.js?v=8';
 
 let store;
 try { store = window.localStorage; store.getItem('x'); } catch { store = { getItem: () => null, setItem: () => { } }; }
@@ -78,7 +78,13 @@ document.addEventListener('click', e => {
       if (r.busy) { pop(e.clientX, e.clientY, 'Off at the fishmonger…', 'warn'); break; }
       if (r.full) { pop(e.clientX, e.clientY, 'Basket full! Go and sell', 'warn'); break; }
       const i = FISH.indexOf(r.best), tier = r.best.legend ? 'legend' : i >= 8 ? 'epic' : i >= 4 ? 'rare' : '';
-      fancyPop(e.clientX, e.clientY - 10, (r.n > 1 ? r.n + '× ' : '') + r.best.name + (tier ? '!' : ''), tier);
+      fancyPop(e.clientX, e.clientY - 10, (r.n > 1 ? r.n + '× ' : '') + r.best.name + (r.n === 1 ? ' ' + G.fmtKg(r.bestKg) : '') + (tier ? '!' : ''), tier);
+      if (G.newRecords.length) {
+        const rec = G.newRecords.reduce((a, x) => (FISH.indexOf(x.f) > FISH.indexOf(a.f) ? x : a));
+        setTimeout(() => fancyPop(e.clientX, e.clientY - 45, (rec.monster ? 'MONSTER! ' : 'New record! ') + rec.f.name + ' ' + G.fmtKg(rec.kg), rec.monster ? 'epic' : 'rare'), 250);
+        toast(`🏆 <b>New record: ${esc(rec.f.name)} ${G.fmtKg(rec.kg)}</b> (was ${G.fmtKg(rec.old)}) · trophy wall bonus now +${Math.round(G.wallBonus() * 100)}%`, 'gold');
+        G.newRecords.length = 0;
+      }
       if (tier === 'legend') { banner(`<small>LEGENDARY CATCH</small>${esc(r.best.name)}`, 'legend'); flash(); shake(document.getElementById('stage'), true); }
       else if (tier === 'epic') shake(wrap);
       streak(e.clientX, e.clientY);
