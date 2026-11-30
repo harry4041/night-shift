@@ -1,9 +1,9 @@
 // Boot, main loop, input and saving.
-import * as G from './game.js?v=5';
-import { render, modal, pop, toast, arm, invalidate, setExport, esc, HOW_TO } from './ui.js?v=5';
-import { initScene, drawScene, clickFx, W, H } from './scene.js?v=5';
-import { FISH } from './data.js?v=5';
-import { initBoss, toggleBoss, bossShown, setTabLook } from './boss.js?v=5';
+import * as G from './game.js?v=6';
+import { render, modal, pop, toast, arm, invalidate, setExport, esc, HOW_TO } from './ui.js?v=6';
+import { initScene, drawScene, clickFx, W, H } from './scene.js?v=6';
+import { FISH } from './data.js?v=6';
+import { initBoss, toggleBoss, bossShown, setTabLook } from './boss.js?v=6';
 
 let store;
 try { store = window.localStorage; store.getItem('x'); } catch { store = { getItem: () => null, setItem: () => { } }; }
@@ -77,7 +77,7 @@ document.addEventListener('click', e => {
       if (r.full) { pop(e.clientX, e.clientY, 'Basket full! Go and sell', 'warn'); break; }
       const i = FISH.indexOf(r.best), cls = r.best.legend ? 'legend' : i >= 8 ? 'epic' : i >= 4 ? 'rare' : '';
       pop(e.clientX, e.clientY, (r.n > 1 ? r.n + ' fish! ' : '') + r.best.name, cls);
-      clickFx(r.best.col); wrap.classList.add('hit'); setTimeout(() => wrap.classList.remove('hit'), 70);
+      clickFx(r.best.col, G.S.u.fork_net ? 'net' : G.S.u.fork_fly ? 'fly' : ''); wrap.classList.add('hit'); setTimeout(() => wrap.classList.remove('hit'), 70);
       while (G.newFish.length) { const f = G.newFish.shift(); toast(`🐟 <b>New fish: ${esc(f.name)}</b> · worth ${G.fmt(f.v)} coins each`); }
       break;
     }
@@ -89,6 +89,8 @@ document.addEventListener('click', e => {
     }
     case 'buy': G.buyBuilding(v); break;
     case 'up': G.buyUpgrade(v); break;
+    case 'swap': G.swapFork(v); break;
+    case 'upTab': G.S.opt.upTab = v; break;
     case 'qty': G.S.opt.buy = v === 'max' ? 'max' : +v; break;
     case 'moreUp': G.S.opt.showAllUp = !G.S.opt.showAllUp; break;
     case 'tab': G.S.opt.tab = v; break;

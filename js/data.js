@@ -60,38 +60,104 @@ for (const b of BUILDINGS) {
     S => S.b[b.id] >= at, m => { m.b[b.id] *= 2; }, b.id));
 }
 
-// ---- your own fishing: gear (kind 'click', kept by the Old tackle box perk)
-// hooks and nets: fish per cast
-[['hook1', 'Double hook', 2, 300, S => S.st.clicks >= 20], ['hook2', 'Treble hook', 3, 8e3, S => S.u.hook1], ['hook3', 'Hand net', 5, 3e5, S => S.u.hook2],
- ['hook4', 'Cast net', 10, 3e7, S => S.u.hook3], ['hook5', 'Long line', 25, 5e9, S => S.u.hook4], ['hook6', 'Enchanted net', 60, 5e12, S => S.u.hook5]]
-  .forEach(([id, name, n, cost, req]) => U(id, name, `Catch ${n} fish with every cast.`, cost, req, m => { m.hooks = Math.max(m.hooks, n); }, 'click', '🪝'));
-// what you can carry
-[['bag1', 'Wicker creel', 25, 40, S => S.st.trips >= 1], ['bag2', 'Backpack', 60, 1.5e3, S => S.u.bag1], ['bag3', 'Big backpack', 150, 5e4, S => S.u.bag2],
- ['bag4', 'Handcart', 400, 2e6, S => S.u.bag3], ['bag5', 'Pony cart', 1000, 1e8, S => S.u.bag4], ['bag6', 'Wagon', 3000, 1e10, S => S.u.bag5],
- ['bag7', 'Cargo boat', 10000, 1e12, S => S.u.bag6], ['bag8', 'Bottomless creel', 50000, 1e15, S => S.u.bag7]]
-  .forEach(([id, name, n, cost, req]) => U(id, name, `Carry up to ${n.toLocaleString('en-GB')} fish before you have to sell.`, cost, req, m => { m.cap = Math.max(m.cap, n); }, 'click', '🎒'));
-// bait: unlocks rarer kinds of fish
-[['bait1', 'Maggots', 1, 120, S => S.st.fishAll >= 15], ['bait2', 'Sweetcorn', 2, 4e3, S => S.u.bait1], ['bait3', 'Spinner lure', 3, 1.5e5, S => S.u.bait2],
- ['bait4', 'Deep line', 4, 1e7, S => S.u.bait3 && S.b.boat >= 1], ['bait5', 'Glow bait', 5, 3e9, S => S.u.bait4], ['bait6', 'Legendary lure', 6, 1e12, S => S.u.bait5]]
-  .forEach(([id, name, t, cost, req]) => U(id, name, `New, rarer fish start biting: ${FISH.filter(f => f.tier === t).map(f => f.name).join(' and ')}.`, cost, req, m => { m.tier = Math.max(m.tier, t); }, 'click', '🪱'));
-// patience: rarer fish bite more often
-['I', 'II', 'III', 'IV', 'V', 'VI'].forEach((r, k) => {
-  const cost = 2e3 * 40 ** k;
-  U(`luckr${k}`, `Patience ${r}`, 'Rare fish bite more often.', cost, S => S.u[`bait${k + 1}`], m => { m.luck *= 1.6; }, 'click', '🍀');
-});
-// fish value
-[['val1', 'Gut and clean', 1.5, 250, S => S.st.trips >= 2], ['val2', 'Ice box', 1.5, 8e3, S => S.u.val1], ['val3', 'Smoked fish', 2, 2e5, S => S.b.smoke >= 1],
- ['val4', 'Fishmonger\'s friend', 2, 2e7, S => S.u.val3], ['val5', 'Famous fish', 2, 5e9, S => S.b.inn >= 10], ['val6', 'Fish pie recipe', 2, 1e12, S => S.b.bakery >= 50],
- ['val7', 'Royal warrant', 3, 1e16, S => S.b.castle >= 1]]
-  .forEach(([id, name, x, cost, req]) => U(id, name, `Every fish you sell is worth ×${x}.`, cost, req, m => { m.fishVal *= x; }, 'click', '💰'));
-// getting to the market
-[['walk1', 'Good boots', 1.5, 150, S => S.st.trips >= 1], ['walk2', 'Bicycle', 2, 1e4, S => S.u.walk1], ['walk3', 'Pony', 2, 1e6, S => S.u.walk2], ['walk4', 'Railway pass', 3, 1e16, S => S.b.rail >= 1]]
-  .forEach(([id, name, x, cost, req]) => U(id, name, `Walk to the fishmonger and back ×${x} faster.`, cost, req, m => { m.walk *= x; }, 'click', '🥾'));
-U('auto1', 'Delivery boy', 'Whenever your basket is full, it gets sold for you straight away (at 90% of the price).', 3e5, S => S.st.trips >= 15, m => { m.autoSell = true; }, 'click', '🧒');
-['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'].forEach((r, k) => {
-  const cost = 5e4 * 100 ** k;
-  U(`cmac${k}`, `Angler's instinct ${r}`, 'Every cast also catches 1% of your coins per second in extra value.', cost, S => S.st.earned >= cost * 0.5 && S.st.fishAll >= 50, m => { m.clickPct += 0.01; }, 'click', '✨');
-});
+// ---- your own fishing: the TACKLE TREE (kind 'click'; the Old tackle box perk keeps it, forks excepted)
+// Three branches. Each node needs the one before it in its branch. A fork is a pair of
+// nodes: you can own only one of them (switching costs half its price).
+export const BRANCHES = [
+  { id: 'catch', name: 'Catching', icon: '🎣' },
+  { id: 'carry', name: 'Carrying', icon: '🎒' },
+  { id: 'sell', name: 'Selling', icon: '💰' },
+];
+const hooks = n => m => { m.hooks = Math.max(m.hooks, n); };
+const cap = n => m => { m.cap = Math.max(m.cap, n); };
+const bait = t => m => { m.tier = Math.max(m.tier, t); };
+const luck = m => { m.luck *= 1.6; };
+const val = x => m => { m.fishVal *= x; };
+const walk = x => m => { m.walk *= x; };
+const instinct = m => { m.clickPct += 0.01; };
+const fishOf = t => FISH.filter(f => f.tier === t).map(f => f.name).join(' and ');
+// [id, name, icon, desc, cost, fx, extra requirement, what the extra requirement says, flavour]
+const N = (id, name, icon, desc, cost, fx, need, needText, flavor) => ({ id, name, icon, desc, cost, fx, need, needText, flavor });
+const TREE_DEF = {
+  catch: [
+    N('bait1', 'Maggots', '🪱', `Rarer fish start biting: ${fishOf(1)}.`, 120, bait(1), S => S.st.fishAll >= 15, 'Catch 15 fish', 'Wriggly. Fish love them.'),
+    N('hook1', 'Double hook', '🪝', 'Catch 2 fish with every cast.', 300, hooks(2), null, '', 'Twice the hooks, twice the fish.'),
+    N('luckr0', 'Patience I', '🍀', 'Rare fish bite more often.', 2e3, luck, null, '', 'Good things come to those who wait.'),
+    N('bait2', 'Sweetcorn', '🌽', `Rarer fish start biting: ${fishOf(2)}.`, 4e3, bait(2), null, '', 'Carp go mad for it.'),
+    N('hook2', 'Treble hook', '🪝', 'Catch 3 fish with every cast.', 8e3, hooks(3), null, '', ''),
+    [N('fork_fly', 'Fly fishing', '🪰', 'Rare fish are ×3 as likely, but each cast catches half as many fish.', 3e4, m => { m.luck *= 3; m.hookMult *= 0.5; }, null, '', 'Quality over quantity.'),
+     N('fork_net', 'Net fishing', '🥅', 'Each cast catches ×3 as many fish, but rare fish are a little less likely.', 3e4, m => { m.hookMult *= 3; m.luck *= 0.75; }, null, '', 'Quantity over quality.')],
+    N('luckr1', 'Patience II', '🍀', 'Rare fish bite more often.', 8e4, luck, null, '', ''),
+    N('bait3', 'Spinner lure', '✨', `Rarer fish start biting: ${fishOf(3)}.`, 1.5e5, bait(3), null, '', 'Shiny, spinny, irresistible.'),
+    N('hook3', 'Hand net', '🥅', 'Catch 5 fish with every cast.', 3e5, hooks(5), null, '', ''),
+    N('luckr2', 'Patience III', '🍀', 'Rare fish bite more often.', 3.2e6, luck, null, '', ''),
+    N('bait4', 'Deep line', '🧵', `Rarer fish start biting: ${fishOf(4)}.`, 1e7, bait(4), S => S.b.boat >= 1, 'Own a Rowboat', 'Out where the water goes dark.'),
+    N('hook4', 'Cast net', '🥅', 'Catch 10 fish with every cast.', 3e7, hooks(10), null, '', ''),
+    [N('fork_trophy', 'Trophy hunter', '🏆', 'The two rarest kinds you can catch bite ×4 as often.', 1e8, m => { m.trophy *= 4; }, null, '', 'Mount it on the wall.'),
+     N('fork_steady', 'Steady hands', '🤲', 'Every cast catches +50% fish.', 1e8, m => { m.hookMult *= 1.5; }, null, '', 'Not a single one slips away.')],
+    N('luckr3', 'Patience IV', '🍀', 'Rare fish bite more often.', 1.3e8, luck, null, '', ''),
+    N('bait5', 'Glow bait', '💡', `Rarer fish start biting: ${fishOf(5)}.`, 3e9, bait(5), null, '', 'It glows. Nobody knows why.'),
+    N('luckr4', 'Patience V', '🍀', 'Rare fish bite more often.', 5e9, luck, null, '', ''),
+    N('hook5', 'Long line', '🪝', 'Catch 25 fish with every cast.', 5e9, hooks(25), null, '', ''),
+    N('luckr5', 'Patience VI', '🍀', 'Rare fish bite more often.', 2e11, luck, null, '', ''),
+    N('bait6', 'Legendary lure', '🐉', `The legends start biting: ${fishOf(6)}.`, 1e12, bait(6), null, '', 'Grandad swore they were real.'),
+    N('hook6', 'Enchanted net', '🌟', 'Catch 60 fish with every cast.', 5e12, hooks(60), null, '', 'It hums softly in the water.'),
+  ],
+  carry: [
+    N('bag1', 'Wicker creel', '🧺', 'Carry up to 25 fish.', 40, cap(25), S => S.st.trips >= 1, 'Sell once', 'Room for more.'),
+    N('walk1', 'Good boots', '🥾', 'Walk to the fishmonger ×1.5 faster.', 150, walk(1.5), null, '', 'No more soggy socks.'),
+    N('bag2', 'Backpack', '🎒', 'Carry up to 60 fish.', 1.5e3, cap(60), null, '', ''),
+    N('walk2', 'Bicycle', '🚲', 'Ride to the fishmonger ×2 faster.', 1e4, walk(2), null, '', 'Bell included.'),
+    N('bag3', 'Big backpack', '🎒', 'Carry up to 150 fish.', 5e4, cap(150), null, '', ''),
+    [N('fork_short', 'Shortcut through the woods', '🌲', 'Walk to the fishmonger ×3 faster.', 2e5, walk(3), null, '', 'Mind the brambles.'),
+     N('fork_van', "Fishmonger's van", '🚐', 'The van collects your catch, so you keep fishing while it drives. Sells at 85%.', 2e5, m => { m.van = true; }, null, '', 'Toot toot.')],
+    N('auto1', 'Delivery boy', '🧒', 'Whenever your basket is full it is sold straight away, at 90% of the price.', 3e5, m => { m.autoSell = true; }, S => S.st.trips >= 15, 'Sell 15 times', 'Works for pocket money.'),
+    N('walk3', 'Pony', '🐴', 'Ride to the fishmonger ×2 faster.', 1e6, walk(2), null, '', 'Her name is Clover.'),
+    N('bag4', 'Handcart', '🛒', 'Carry up to 400 fish.', 2e6, cap(400), null, '', ''),
+    N('bag5', 'Pony cart', '🐴', 'Carry up to 1,000 fish.', 1e8, cap(1000), null, '', 'Clover pulls it.'),
+    N('bag6', 'Wagon', '🛞', 'Carry up to 3,000 fish.', 1e10, cap(3000), null, '', ''),
+    N('bag7', 'Cargo boat', '⛵', 'Carry up to 10,000 fish.', 1e12, cap(10000), null, '', ''),
+    N('bag8', 'Bottomless creel', '🌀', 'Carry up to 50,000 fish.', 1e15, cap(50000), null, '', 'Bigger on the inside.'),
+    N('walk4', 'Railway pass', '🚂', 'Get to the fishmonger ×3 faster.', 1e16, walk(3), S => S.b.rail >= 1, 'Own a Railway', ''),
+  ],
+  sell: [
+    N('val1', 'Gut and clean', '🔪', 'Every fish you sell is worth ×1.5.', 250, val(1.5), S => S.st.trips >= 2, 'Sell twice', 'Messy, but worth it.'),
+    N('val2', 'Ice box', '🧊', 'Every fish you sell is worth ×1.5.', 8e3, val(1.5), null, '', 'Fresh as the morning.'),
+    [N('fork_haggle', 'Haggler', '🗣️', 'Every fish is worth ×2, but each sale takes 3 s longer.', 5e4, m => { m.fishVal *= 2; m.sellTime += 3; }, null, '', '"Call that a price?"'),
+     N('fork_regular', 'Regulars', '🤝', 'Fish are worth +2% more for every sale in this village, up to ×3.', 5e4, m => { m.regular = true; }, null, '', 'The usual, is it?')],
+    N('cmac0', "Angler's instinct I", '✨', 'Every cast also catches 1% of your coins per second in extra value.', 5e4, instinct, S => S.st.fishAll >= 50, 'Catch 50 fish', ''),
+    N('val3', 'Smoked fish', '🔥', 'Every fish you sell is worth ×2.', 2e5, val(2), S => S.b.smoke >= 1, 'Own a Smokehouse', 'Oak smoke, slow and low.'),
+    N('cmac1', "Angler's instinct II", '✨', 'Every cast also catches 1% of your coins per second in extra value.', 5e6, instinct, null, '', ''),
+    N('val4', "Fishmonger's friend", '💐', 'Every fish you sell is worth ×2.', 2e7, val(2), null, '', 'She saves you the best spot.'),
+    N('cmac2', "Angler's instinct III", '✨', 'Every cast also catches 1% of your coins per second in extra value.', 5e8, instinct, null, '', ''),
+    [N('fork_darling', "Fishmonger's darling", '💛', 'The golden fish turns up ×2 as often.', 1e9, m => { m.noteFreq *= 2; }, null, '', 'She tips you off.'),
+     N('fork_night', 'Moonlight angler', '🌙', 'Fish you catch at night are worth ×3.', 1e9, m => { m.nightFish = 3; }, null, '', 'The big ones come out after dark.')],
+    N('val5', 'Famous fish', '📰', 'Every fish you sell is worth ×2.', 5e9, val(2), S => S.b.inn >= 10, 'Own 10 Inns', 'In all the papers.'),
+    N('cmac3', "Angler's instinct IV", '✨', 'Every cast also catches 1% of your coins per second in extra value.', 5e10, instinct, null, '', ''),
+    N('val6', 'Fish pie recipe', '🥧', 'Every fish you sell is worth ×2.', 1e12, val(2), S => S.b.bakery >= 50, 'Own 50 Bakeries', ''),
+    N('cmac4', "Angler's instinct V", '✨', 'Every cast also catches 1% of your coins per second in extra value.', 5e12, instinct, null, '', ''),
+    N('cmac5', "Angler's instinct VI", '✨', 'Every cast also catches 1% of your coins per second in extra value.', 5e14, instinct, null, '', ''),
+    N('val7', 'Royal warrant', '👑', 'Every fish you sell is worth ×3.', 1e16, val(3), S => S.b.castle >= 1, 'Own a Castle', 'By appointment to Her Majesty.'),
+    N('cmac6', "Angler's instinct VII", '✨', 'Every cast also catches 1% of your coins per second in extra value.', 5e16, instinct, null, '', ''),
+    N('cmac7', "Angler's instinct VIII", '✨', 'Every cast also catches 1% of your coins per second in extra value.', 5e18, instinct, null, '', ''),
+  ],
+};
+// flatten into UPGRADES: each node needs any node of the step before it in its branch
+export const TREE = {};
+for (const br of BRANCHES) {
+  let prev = [];
+  TREE[br.id] = TREE_DEF[br.id].map((step, row) => {
+    const nodes = Array.isArray(step) ? step : [step];
+    const fork = Array.isArray(step) ? nodes.map(n => n.id).join('|') : null;
+    const before = prev;
+    for (const n of nodes) {
+      U(n.id, n.name, n.desc, n.cost, S => (!before.length || before.some(id => S.u[id])) && (!n.need || n.need(S)), n.fx, 'click', n.icon);
+      Object.assign(UPGRADES[UPGRADES.length - 1], { tree: br.id, row, fork, prev: before, needText: n.needText, flavor: n.flavor, needFn: n.need });
+    }
+    prev = nodes.map(n => n.id);
+    return nodes.map(n => n.id);
+  });
+}
 
 // the whole village
 ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'].forEach((r, k) => {

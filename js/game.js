@@ -2,7 +2,7 @@
 import {
   BUILDINGS, COST_GROWTH, UPGRADES, NOTE_EFFECTS, NOTE_PASSWORDS, DAY_LEN, START_HOUR,
   PERKS, COMPANIES, ACHIEVEMENTS, CHAT, PEOPLE, FISH, BASKET_START, WALK_TIME,
-} from './data.js?v=5';
+} from './data.js?v=6';
 
 export const SAVE_KEY = 'lantern-lake-save-1';
 export let S = null;
@@ -42,7 +42,7 @@ export function fresh(carry) {
     ach: {},
     chat: [], chatSeen: {}, chatT: 8,
     fw: { pts: 0, total: 0, reboots: 0, perk: {} },
-    opt: { buy: 1, tab: 'chat', title: false, showAllUp: false },
+    opt: { buy: 1, tab: 'chat', title: false, showAllUp: false, upTab: 'tree' },
   };
   if (carry) {
     x.fw = carry.fw; x.ach = carry.ach; x.opt = carry.opt; x.caught = carry.caught || {};
@@ -50,7 +50,7 @@ export function fresh(carry) {
   }
   const pk = x.fw.perk;
   if (pk.quick) { x.b.rod = 10; x.b.boat = 5; }
-  if (pk.memory) for (const u of UPGRADES) if (u.kind === 'click') x.u[u.id] = true;
+  if (pk.memory) for (const u of UPGRADES) if (u.kind === 'click' && !u.fork) x.u[u.id] = true;
   return x;
 }
 
@@ -70,6 +70,7 @@ export function mods() {
     noteFreq: 1, noteLife: 1, noteDur: 1, costMult: 1, rodSyn: 0,
     offline: 0.5, offlineCap: 28800, buff: 1, clickBuff: 1,
     hooks: 1, cap: BASKET_START, tier: 0, luck: 1, fishVal: 1, walk: 1, autoSell: false,
+    hookMult: 1, trophy: 1, sellTime: 0, regular: false, nightFish: 1, van: false,
   };
   for (const u of UPGRADES) if (S.u[u.id]) u.fx(m);
   for (const p of PERKS) { const l = S.fw.perk[p.id] | 0; if (l && p.fx) p.fx(m, l); }
@@ -97,15 +98,23 @@ export function buildingCps(id, m) {
 export function baseCps(m) { return BUILDINGS.reduce((a, b) => a + buildingCps(b.id, m), 0); }
 export function cps(m = mods()) { return baseCps(m) * m.time * m.buff; }
 // what one fish of a kind sells for when you catch it now
-export function fishValue(f, m = mods()) { return f.v * m.fishVal * m.clickBuff; }
+export function fishValue(f, m = mods()) {
+  let v = f.v * m.fishVal * m.clickBuff;
+  if (m.regular) v *= Math.min(3, 1 + 0.02 * S.st.trips);
+  if (m.nightFish > 1 && isNight()) v *= m.nightFish;
+  return v;
+}
+export const hooksOf = m => Math.max(1, Math.floor(m.hooks * m.hookMult));
 // average value of one cast, for display
 export function clickValue(m = mods()) {
   const pool = fishPool(m), tot = pool.reduce((a, p) => a + p.w, 0);
-  return pool.reduce((a, p) => a + fishValue(p.f, m) * p.w / tot, 0) * m.hooks + m.clickPct * cps(m);
+  return pool.reduce((a, p) => a + fishValue(p.f, m) * p.w / tot, 0) * hooksOf(m) + m.clickPct * cps(m);
 }
 // which fish can bite now, and how likely each is
 export function fishPool(m = mods()) {
-  return FISH.map((f, i) => ({ f, w: f.tier <= m.tier ? f.w * m.luck ** i : 0 })).filter(p => p.w > 0);
+  const pool = FISH.map((f, i) => ({ f, w: f.tier <= m.tier ? f.w * m.luck ** i : 0 })).filter(p => p.w > 0);
+  if (m.trophy > 1) for (const p of pool.slice(-2)) p.w *= m.trophy;
+  return pool;
 }
 export const walkTime = (m = mods()) => WALK_TIME / m.walk;
 
@@ -125,7 +134,17 @@ export function buyPlan(id, m = mods()) {
   if (S.opt.buy === 'max') { const n = Math.max(1, maxAffordable(id, m)); return { n, cost: priceOf(id, m, n) }; }
   return { n: S.opt.buy, cost: priceOf(id, m, S.opt.buy) };
 }
-export const upgradeVisible = u => !S.u[u.id] && u.req(S);
+export const forkTaken = u => u.fork ? u.fork.split('|').find(id => id !== u.id && S.u[id]) : null;
+export const upgradeVisible = u => !S.u[u.id] && u.req(S) && !forkTaken(u);
+// switch a fork choice for half the price of the other option
+export function swapFork(id) {
+  const u = UPGRADES.find(x => x.id === id);
+  if (!u || S.u[id]) return false;
+  const other = forkTaken(u);
+  if (!other || S.c < u.cost * 0.5) return false;
+  S.c -= u.cost * 0.5; delete S.u[other]; S.u[id] = true;
+  return true;
+}
 // a building shows once you have earned a good part of its price (or own it); the next one shows as ???
 export function buildingState(i) {
   const b = BUILDINGS[i];
@@ -200,11 +219,12 @@ function checkAch() {
 // clicking the lake: catch fish into your basket (nothing while you are at the market)
 export const newFish = [];
 export function click() {
-  if (S.trip) return { busy: true };
-  const m = mods(), space = m.cap - S.bag.n;
+  const m = mods();
+  if (S.trip && !S.trip.van) return { busy: true };
+  const space = m.cap - S.bag.n;
   if (space <= 0) return { full: true };
   const pool = fishPool(m), tot = pool.reduce((a, p) => a + p.w, 0);
-  const n = Math.min(m.hooks, space), got = [];
+  const n = Math.min(hooksOf(m), space), got = [];
   let value = 0;
   for (let k = 0; k < n; k++) {
     let r = rng.r() * tot;
@@ -221,20 +241,21 @@ export function click() {
   S.st.clicks++; S.st.clicksAll++; S.st.fish += n; S.st.fishAll += n;
   const best = got.reduce((a, f) => (FISH.indexOf(f) > FISH.indexOf(a) ? f : a), got[0]);
   S.lastCatch = { id: best.id, n, t: S.st.time };
-  if (m.autoSell && S.bag.n >= m.cap) sellNow(0.9);
+  if (m.autoSell && S.bag.n >= m.cap) { const v = S.bag.v * 0.9; S.bag = { n: 0, v: 0 }; pay(v); }
   return { fish: got, best, value, n };
 }
 // walk to the fishmonger: go, sell, come back
+// with the Fishmonger's van the catch goes into the van straight away and you keep fishing
 export function goSell() {
   if (S.trip || S.bag.n <= 0) return false;
-  S.trip = { phase: 'go', t: walkTime(), len: walkTime() };
+  const m = mods(), w = walkTime(m);
+  S.trip = { phase: 'go', t: w, len: w, van: !!m.van, cargo: S.bag.v * (m.van ? 0.85 : 1) };
+  S.bag = { n: 0, v: 0 };
   return true;
 }
-function sellNow(rate = 1) {
-  const v = S.bag.v * rate;
+function pay(v) {
   earn(v); S.st.clickEarned += v;
   S.st.trips++; S.st.tripsAll++;
-  S.bag = { n: 0, v: 0 };
   return v;
 }
 export let lastSale = 0;
@@ -242,7 +263,7 @@ function tripTick(dt) {
   const T = S.trip;
   T.t -= dt;
   if (T.t > 0) return;
-  if (T.phase === 'go') { lastSale = sellNow(); T.phase = 'sell'; T.t = 0.8; T.len = 0.8; T.sold = lastSale; }
+  if (T.phase === 'go') { lastSale = pay(T.cargo || 0); T.cargo = 0; T.phase = 'sell'; T.t = 0.8 + mods().sellTime; T.len = T.t; T.sold = lastSale; }
   else if (T.phase === 'sell') { T.phase = 'back'; T.t = walkTime(); T.len = T.t; }
   else S.trip = null;
 }
@@ -315,7 +336,7 @@ export function catchUp(seconds) {
   S.st.days += nights; S.st.daysAll += nights;
   S.clock = (S.clock + s) % DAY_LEN;
   S.buffs = []; S.note = null;
-  if (S.trip) { if (S.trip.phase === 'go') sellNow(); S.trip = null; }
+  if (S.trip) { if (S.trip.phase === 'go') pay(S.trip.cargo || 0); S.trip = null; }
   return { away: seconds, counted: s, gain: g, rate: m.offline };
 }
 
@@ -348,7 +369,8 @@ export function sanitize(x) {
   s.note = null;
   s.bag = { n: Math.max(0, Math.floor(s.bag.n)), v: Math.max(0, s.bag.v) };
   if (s.trip && !['go', 'sell', 'back'].includes(s.trip.phase)) s.trip = null;
-  if (s.trip) s.trip = { phase: s.trip.phase, t: Math.min(60, Math.max(0, +s.trip.t || 0)), len: Math.max(0.1, +s.trip.len || 1), sold: +s.trip.sold || 0 };
+  if (s.trip) s.trip = { phase: s.trip.phase, t: Math.min(60, Math.max(0, +s.trip.t || 0)), len: Math.max(0.1, +s.trip.len || 1), sold: +s.trip.sold || 0, van: s.trip.van === true, cargo: Math.max(0, +s.trip.cargo || 0) };
+  for (const u of UPGRADES) if (u.fork && s.u[u.id]) { const other = u.fork.split('|').find(id => id !== u.id); if (s.u[other]) delete s.u[other]; }
   for (const k of Object.keys(s.caught)) if (!FISH.find(f => f.id === k)) delete s.caught[k]; else s.caught[k] = Math.max(0, Math.floor(s.caught[k]));
   s.lastCatch = null;
   s.chat = s.chat.filter(c => c && typeof c.text === 'string' && typeof c.p === 'string').slice(0, 40).map(c => ({ t: String(c.t || ''), p: c.p, text: c.text }));

@@ -3,7 +3,7 @@
 // crisp pixels. Style rules: flat colour areas in 2-3 tones (light from the upper
 // left), dark outlines around objects, no noisy speckle, warm cosy palette.
 // Purely decorative: reads the state, never changes it.
-import { DAY_LEN, START_HOUR } from './data.js?v=5';
+import { DAY_LEN, START_HOUR } from './data.js?v=6';
 
 export const W = 384, H = 168;
 const HZ = 118;   // water line
@@ -14,7 +14,7 @@ let cv, g, top, tg, land, lg, sky, sg, far, back, front, treeImg;
 let skyKey = '', time = 0, dark = 0;
 let parts = [], walkers = [], clouds = [], lanterns = [];
 let rods = [], you = { tx: 0, ty: 0 }, lightBeam = null, dtNow = 0.016;
-const cast = { t: 0, bx: 0, by: 0 };
+const cast = { t: 0, bx: 0, by: 0, st: 0, style: '' };
 const HOME_X = 72, STALL_X = 256;
 let arcs = [];
 
@@ -322,6 +322,47 @@ function fishmonger(c, S) {
   R(c, x + 9, GY - 16, 1, 1, '#4a2e24');
   light(x + 2, GY - 13, 16, 1, 'rgba(255,220,150,.5)', false, 8);
 }
+// what your upgrades look like
+function gearOf(S) {
+  const u = S.u;
+  return {
+    rod: u.bait6 ? '#e8b84a' : u.bait4 ? '#c9d0da' : u.bait2 ? '#3a3a44' : '#7a5240',
+    tip: u.bait6 ? '#fff1a8' : u.bait4 ? '#ffffff' : u.bait2 ? '#5a5a66' : '#a8704e',
+    glow: !!u.bait6,
+    pack: !!(u.bag2 || u.bag3),
+    cart: u.bag5 ? 'pony' : u.bag4 ? 'hand' : null,
+    ride: u.walk3 ? 'pony' : u.walk2 ? 'bike' : null,
+    net: !!u.fork_net, fly: !!u.fork_fly,
+  };
+}
+// the basket, or a handcart / pony cart once you have one
+function carrier(c, x, y, gear, n, dir) {
+  if (gear.cart === 'pony') {
+    box(c, x - 4, y - 7, 10, 4, '#a8704e'); wheel(c, x - 2, y - 2); wheel(c, x + 4, y - 2);
+    if (n) { R(c, x - 3, y - 8, 2, 1, '#c9d4dc'); R(c, x + 1, y - 9, 2, 2, '#9fd05a'); R(c, x + 4, y - 8, 1, 1, '#f2a8c8'); }
+    if (dir !== 0 && n !== null) pony(c, dir > 0 ? x + 8 : x - 15, y - 7, dir, Math.floor(time * 8) % 2);
+  } else if (gear.cart === 'hand') {
+    box(c, x - 2, y - 6, 8, 4, '#a8704e'); wheel(c, x + 2, y - 2); R(c, dir > 0 ? x + 6 : x - 4, y - 5, 3, 1, '#7a5240');
+    if (n) { R(c, x - 1, y - 7, 2, 1, '#c9d4dc'); R(c, x + 2, y - 8, 1, 2, '#9fd05a'); }
+  } else basket(c, x + 2, y - 4, n);
+}
+function wheel(c, x, y) { R(c, x - 1, y - 1, 3, 3, INK); R(c, x, y, 1, 1, '#c9b48e'); }
+function pony(c, x, y, dir, step) {
+  const rows = ['.......hh.', '......hhhe', 'bbbbbbbh..', 'bbbbbbbb..', step ? '.b.b..b.b.' : 'b..b.b..b.', step ? '.b.b..b.b.' : 'b..b.b..b.'];
+  sprite(c, x, y, dir > 0 ? rows : rows.map(r => [...r].reverse().join('')), { b: '#b07a52', h: '#7a4a32', e: INK });
+}
+function bike(c, x, y, step) {
+  for (const wx of [x, x + 7]) { R(c, wx - 1, y - 4, 4, 1, INK); R(c, wx - 1, y - 1, 4, 1, INK); R(c, wx - 2, y - 3, 1, 2, INK); R(c, wx + 3, y - 3, 1, 2, INK); }
+  R(c, x + 1, y - 4, 7, 1, '#e0574b'); R(c, x + 4, y - 6, 1, 2, '#e0574b'); R(c, x + 3, y - 6, 3, 1, INK); R(c, x + 8, y - 6, 1, 2, '#c9d0da');
+  R(c, x + 4 + (step ? 1 : -1), y - 3, 1, 2, '#3f4a6a');
+}
+function van(c, x, y, dir) {
+  const rows = ['....wwwwwwwwww..', '...wwbbwwwwwwww.', '..wwwbbwwwwwwwww', '.wwwwwwwwwwwwwww', 'wwrrrrrrrrrrrrww', 'wwwwwwwwwwwwwwww', '..kk........kk..'];
+  const pal = { w: '#f4efe6', b: '#8fc9d6', r: '#4fa3c5', k: INK };
+  R(c, x - 1, y - 1, 18, 9, 'rgba(43,29,42,.35)');
+  sprite(c, x, y, dir < 0 ? rows : rows.map(r => [...r].reverse().join('')), pal);
+  light(dir < 0 ? x : x + 15, y + 3, 1, 1, '#fff1a8', false, 6);
+}
 // a wicker basket, with fish peeking out when it has some
 function basket(c, x, y, n) {
   R(c, x - 1, y - 1, 7, 5, INK); R(c, x, y, 5, 3, '#c9a070'); R(c, x, y + 1, 5, 1, '#a8804e');
@@ -420,25 +461,38 @@ function drawLand(S, p) {
     w.x += w.d * w.s * dtNow; if (w.x < 30 || w.x > 300) w.d *= -1;
     person(lg, w.x, FEET - 5, PERSON(w.c, '#5a3a2a'), Math.floor(time * 5 + w.s) % 2);
   }
-  // you: fishing by the hut, or walking to the fishmonger with your basket
+  // you: fishing by the hut, or off to the fishmonger with your gear
   const YOU = { h: '#3a2a24', s: '#f0c8a0', c: '#c9584a', l: '#3f4a6a' };
-  const T = S.trip;
-  if (!T) {
+  const gear = gearOf(S), T = S.trip;
+  const atHome = !T || T.van;
+  if (atHome) {
     const yx = HOME_X, flick = cast.t > 0 ? 1 : 0;
     sprite(lg, yx, FEET - 6, ['.hhh.', '.sss.', 'cccc.', 'cccc.', '.l.l.', '.l.l.'], YOU);
     R(lg, yx, FEET - 7, 5, 1, '#e8b84a');
-    for (let k = 0; k < 7; k++) R(lg, yx + 4 + k, FEET - 4 - k - (flick && k > 3 ? 2 : 0), 1, 1, '#7a5240');
-    you = { tx: yx + 11, ty: FEET - 11 - flick * 2 };
-    basket(lg, yx - 7, FEET - 4, S.bag.n);
-  } else {
+    if (gear.pack) R(lg, yx - 1, FEET - 4, 2, 3, '#7a5240');
+    for (let k = 0; k < 8; k++) R(lg, yx + 4 + k, FEET - 4 - k - (flick && k > 3 ? 2 : 0), 1, 1, k > 5 ? gear.tip : gear.rod);
+    if (gear.glow) light(yx + 10, FEET - 12, 2, 2, '#ffe27a', true, 6);
+    you = { tx: yx + 12, ty: FEET - 12 - flick * 2 };
+    carrier(lg, yx - 9, FEET, gear, S.bag.n, 1);
+  }
+  if (T) {
     const k = T.len ? 1 - T.t / T.len : 1;
-    const x = T.phase === 'go' ? HOME_X + (STALL_X - HOME_X) * k : T.phase === 'sell' ? STALL_X : STALL_X - (STALL_X - HOME_X) * k;
-    const step = T.phase === 'sell' ? 0 : Math.floor(time * 8) % 2;
-    sprite(lg, x, FEET - 6, ['.hhh.', '.sss.', 'cccc.', 'cccc.', step ? '.l.l.' : '..ll.', step ? 'l...l' : '..ll.'], YOU);
-    R(lg, x, FEET - 7, 5, 1, '#e8b84a');
-    basket(lg, x + (T.phase === 'back' ? -5 : 5), FEET - 6, T.phase === 'go' ? S.bag.n : 0);
+    if (T.van) {
+      // the van drives over from the stall, picks up, and drives back
+      const goingHome = T.phase === 'go' && k < 0.5;
+      const x = T.phase === 'go' ? (k < 0.5 ? STALL_X - (STALL_X - HOME_X - 14) * k * 2 : HOME_X + 14 + (STALL_X - HOME_X - 14) * (k - 0.5) * 2) : STALL_X - 4;
+      van(lg, x, FEET - 9, goingHome ? -1 : 1);
+    } else {
+      const x = T.phase === 'go' ? HOME_X + (STALL_X - HOME_X) * k : T.phase === 'sell' ? STALL_X : STALL_X - (STALL_X - HOME_X) * k;
+      const dir = T.phase === 'back' ? -1 : 1, step = T.phase === 'sell' ? 0 : Math.floor(time * 8) % 2;
+      if (gear.ride === 'pony' && T.phase !== 'sell') { pony(lg, x - 3, FEET - 7, dir, step); sprite(lg, x, FEET - 12, ['.hhh.', '.sss.', 'cccc.', 'cccc.'], YOU); R(lg, x, FEET - 13, 5, 1, '#e8b84a'); }
+      else if (gear.ride === 'bike' && T.phase !== 'sell') { bike(lg, x - 2, FEET, step); sprite(lg, x, FEET - 10, ['.hhh.', '.sss.', 'cccc.', 'cccc.', '.l.l.'], YOU); R(lg, x, FEET - 11, 5, 1, '#e8b84a'); }
+      else { sprite(lg, x, FEET - 6, ['.hhh.', '.sss.', 'cccc.', 'cccc.', step ? '.l.l.' : '..ll.', step ? 'l...l' : '..ll.'], YOU); R(lg, x, FEET - 7, 5, 1, '#e8b84a'); }
+      if (gear.pack && !gear.cart) R(lg, x + (dir > 0 ? -1 : 4), FEET - 4, 2, 3, '#7a5240');
+      carrier(lg, dir > 0 ? x - 11 : x + 7, FEET, gear, T.phase === 'go' ? 1 : 0, dir);
+      cast.bx = 0;
+    }
     if (T.phase === 'sell' && Math.random() < 0.5) parts.push({ x: STALL_X + 4 + Math.random() * 8, y: FEET - 16, vx: (Math.random() - 0.5) * 10, vy: -12, life: 0.7, col: '#ffd24a' });
-    cast.bx = 0;
   }
   // smoke on land
   for (const q of parts) if (q.smoke && !q.wat) { lg.globalAlpha = Math.min(1, q.life * 0.6); const r = 1 + (3.2 - q.life) * 0.7; R(lg, q.x - r / 2, q.y - r / 2, r, r, '#efe9df'); }
@@ -482,11 +536,13 @@ export function initScene(canvas) {
   lanterns = Array.from({ length: 10 }, (_, i) => ({ x: hash(i, 40) * W, y: HZ + 6 + hash(i, 41) * 40, s: 0.6 + hash(i, 42) }));
 }
 
-export function clickFx(col = '#c9d4dc') {
-  cast.t = 0.5;
+export function clickFx(col = '#c9d4dc', style = '') {
+  cast.t = 0.5; cast.style = style; cast.st = 0.6;
   cast.bx = 96 + Math.random() * 120; cast.by = HZ + 8 + Math.random() * 30;
   for (let i = 0; i < 6; i++) parts.push({ x: cast.bx, y: cast.by, vx: (Math.random() - 0.5) * 16, vy: -8 - Math.random() * 8, life: 0.5, col: '#e6fbff', water: 1 });
+  if (style === 'net') for (let i = 0; i < 14; i++) parts.push({ x: cast.bx + (Math.random() - 0.5) * 20, y: cast.by, vx: (Math.random() - 0.5) * 30, vy: -10 - Math.random() * 14, life: 0.6, col: '#e6fbff', water: 1 });
   arcs.push({ x0: cast.bx, y0: cast.by, x1: HOME_X - 5, y1: FEET - 6, t: 0, dur: 0.55, col });
+  if (style === 'net') for (let i = 1; i < 4; i++) arcs.push({ x0: cast.bx + i * 4 - 8, y0: cast.by, x1: HOME_X - 5, y1: FEET - 6, t: -i * 0.06, dur: 0.55, col });
 }
 
 // ---------------------------------------------------------------- frame
@@ -535,6 +591,11 @@ export function drawScene(S) {
   // fishing lines and bobbers
   for (const [x1, y1, x2, y2] of rods) { line(g, x1, y1, x2, y2, 'rgba(255,255,255,.55)'); R(g, x2, y2 + Math.round(Math.sin(time * 2 + x2)), 1, 2, '#e0574b'); }
   if (cast.bx) { const by = cast.by + Math.round(Math.sin(time * 3)); line(g, you.tx, you.ty, cast.bx, by, 'rgba(255,255,255,.6)'); R(g, cast.bx, by, 2, 2, '#e0574b'); R(g, cast.bx, by, 2, 1, '#fff6e8'); }
+  if (cast.st > 0 && cast.bx) {
+    cast.st -= dt;
+    if (cast.style === 'net') { g.globalAlpha = Math.min(1, cast.st * 2); for (let i = -8; i <= 8; i += 3) { R(g, cast.bx + i, cast.by - 6, 1, 10, 'rgba(240,232,210,.7)'); R(g, cast.bx - 8, cast.by - 6 + (i + 8) / 1.7, 17, 1, 'rgba(240,232,210,.7)'); } g.globalAlpha = 1; }
+    if (cast.style === 'fly') { const a = (0.6 - cast.st) * 10; for (let i = 0; i < 18; i++) { const t = i / 18 * Math.PI * 2; R(g, cast.bx - 20 + Math.cos(t + a) * 10 + i, cast.by - 24 + Math.sin(t + a) * 6, 1, 1, 'rgba(255,255,255,.6)'); } }
+  }
   for (const q of parts) if (q.water) { g.globalAlpha = Math.min(1, q.life * 2); R(g, q.x, q.y, 1, 1, q.col); }
   for (const q of parts) if (!q.smoke && !q.water && q.y >= HZ) { g.globalAlpha = Math.min(1, q.life * 2); R(g, q.x, q.y, 1, 1, q.col); }
   g.globalAlpha = 1;

@@ -1,11 +1,11 @@
 // DOM rendering. Panels are rebuilt only when their "signature" (what is shown)
 // changes; numbers and button states update in place every frame through
 // bindings, so nothing gets replaced under the mouse.
-import * as G from './game.js?v=5';
-import { BUILDINGS, UPGRADES, PERKS, ACHIEVEMENTS, FISH } from './data.js?v=5';
+import * as G from './game.js?v=6';
+import { BUILDINGS, UPGRADES, PERKS, ACHIEVEMENTS, FISH, BRANCHES, TREE } from './data.js?v=6';
 
 const fmt = G.fmt;
-export const VERSION = '5 · the fishmonger update';
+export const VERSION = '6 · the tackle tree';
 export const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // ---------------------------------------------------------------- binding machinery
@@ -67,6 +67,7 @@ function nextThing() {
 function tripText() {
   const T = G.S.trip;
   if (!T) return G.S.bag.n ? 'Sell at the fishmonger' : 'Catch some fish first';
+  if (T.van) return T.phase === 'go' ? `The van is collecting… ${Math.ceil(T.t)}s` : T.phase === 'sell' ? `Van sold it for ${fmt(T.sold)}!` : `Van heading back… ${Math.ceil(T.t)}s`;
   if (T.phase === 'go') return `Walking to the fishmonger… ${Math.ceil(T.t)}s`;
   if (T.phase === 'sell') return `Sold for ${fmt(T.sold)}!`;
   return `Walking home… ${Math.ceil(T.t)}s`;
@@ -87,17 +88,59 @@ function bank() {
 const UP_ICON = { click: '🎣', all: '🏡', time: '🏮', note: '✨', misc: '⭐' };
 const upIcon = u => u.icon || (BUILDINGS.find(b => b.id === u.kind) || {}).icon || UP_ICON[u.kind] || '⭐';
 function upgrades() {
-  const S = G.S;
-  const vis = UPGRADES.filter(G.upgradeVisible).sort((a, b) => a.cost - b.cost);
+  const S = G.S, tab = S.opt.upTab === 'village' ? 'village' : 'tree';
+  const vis = UPGRADES.filter(u => !u.tree && G.upgradeVisible(u)).sort((a, b) => a.cost - b.cost);
   const shown = S.opt.showAllUp ? vis : vis.slice(0, 6);
-  panel('upgrades', shown.map(u => u.id).join(',') + '|' + vis.length + S.opt.showAllUp, () => {
-    let h = `<h3>Upgrades <span class="r">${vis.length ? 'buy these, they double things' : ''}</span></h3>`;
-    if (!vis.length) h += '<p class="note2">No upgrades right now. More appear as you buy buildings.</p>';
+  const treeSig = Object.keys(S.u).filter(k => UPGRADES.find(u => u.id === k && u.tree)).sort().join(',') + '|' +
+    UPGRADES.filter(u => u.tree && !S.u[u.id] && u.req(S)).map(u => u.id).join(',');
+  const sig = tab + '|' + (tab === 'tree' ? treeSig : shown.map(u => u.id).join(',') + vis.length + S.opt.showAllUp) + '|' + vis.length;
+  panel('upgrades', sig, () => {
+    const canTree = () => UPGRADES.filter(u => u.tree && G.upgradeVisible(u) && G.S.c >= u.cost).length;
+    const canVil = () => UPGRADES.filter(u => !u.tree && G.upgradeVisible(u) && G.S.c >= u.cost).length;
+    let h = `<div class="uptabs"><button data-a="upTab" data-v="tree" class="${tab === 'tree' ? 'on' : ''}">🌳 Tackle tree <span class="n">${V(() => canTree() || '')}</span></button>
+      <button data-a="upTab" data-v="village" class="${tab === 'village' ? 'on' : ''}">🏡 Village upgrades <span class="n">${V(() => canVil() || '')}</span></button></div>`;
+    if (tab === 'tree') return h + tackleTree(S);
+    if (!vis.length) h += '<p class="note2">No village upgrades right now. More appear as you buy buildings.</p>';
     for (const u of shown) h += `<div class="up"><span class="ic">${upIcon(u)}</span><div><div class="nm">${esc(u.name)}</div><div class="d">${esc(u.desc)}</div></div>
       <button data-a="up" data-v="${u.id}"${EN(() => G.S.c >= u.cost)}>${fmt(u.cost)}</button></div>`;
     if (vis.length > 6) h += `<div class="more"><button data-a="moreUp">${S.opt.showAllUp ? 'Show fewer' : `Show all ${vis.length}`}</button></div>`;
     return h;
   });
+}
+
+// the tackle tree: three branches; owned steps shrink to chips, the next step is a card
+// (or two cards with "or" for a fork), and the two after it are shown dimmed
+const UP = id => UPGRADES.find(u => u.id === id);
+function nodeCard(u, S) {
+  const blocked = u.needFn && !u.needFn(S);
+  const other = G.forkTaken(u);
+  let btn;
+  if (other) btn = `<button class="swap" data-a="swap" data-v="${u.id}"${EN(() => G.S.c >= u.cost * 0.5)}>⇄ switch · ${fmt(u.cost * 0.5)}</button>`;
+  else if (blocked) btn = `<span class="needs">Needs: ${esc(u.needText)}</span>`;
+  else btn = `<button data-a="up" data-v="${u.id}"${EN(() => G.S.c >= u.cost)}>${fmt(u.cost)}</button>`;
+  return `<div class="node ${u.fork ? 'fork' : ''} ${other ? 'other' : ''}"><div class="nh"><span class="ic">${u.icon}</span><b>${esc(u.name)}</b></div>
+    <div class="d">${esc(u.desc)}</div>${u.flavor ? `<div class="flav">${esc(u.flavor)}</div>` : ''}${btn}</div>`;
+}
+function tackleTree(S) {
+  let h = '<div class="tree">';
+  for (const br of BRANCHES) {
+    const rows = TREE[br.id];
+    const owned = rows.flat().filter(id => S.u[id]);
+    const front = rows.findIndex(r => !r.some(id => S.u[id]));
+    h += `<div class="branch"><div class="bh">${br.icon} ${br.name} <span>${owned.length}/${rows.length}</span></div>`;
+    if (owned.length) h += `<div class="chips">${owned.map(id => { const u = UP(id); return `<span class="chip2 ${u.fork ? 'choice' : ''}" title="${esc(u.name + ': ' + u.desc)}">${u.icon}</span>`; }).join('')}</div>`;
+    // fork choices already made can be switched
+    for (const r of rows) if (r.length > 1 && r.some(id => S.u[id])) {
+      const mine = UP(r.find(id => S.u[id])), alt = UP(r.find(id => !S.u[id]));
+      h += `<div class="chosen">Your choice: <b>${mine.icon} ${esc(mine.name)}</b>${nodeCard(alt, S)}</div>`;
+    }
+    if (front < 0) { h += '<div class="doneall">All done! ✨</div></div>'; continue; }
+    const r = rows[front];
+    h += r.length > 1 ? `<div class="pick">Choose one</div><div class="forkrow">${nodeCard(UP(r[0]), S)}<span class="or">or</span>${nodeCard(UP(r[1]), S)}</div>` : nodeCard(UP(r[0]), S);
+    for (const nx of rows.slice(front + 1, front + 3)) h += `<div class="node later"><div class="nh"><span class="ic">${nx.map(id => UP(id).icon).join(' / ')}</span><b>${nx.map(id => esc(UP(id).name)).join(' or ')}</b></div><div class="d">${esc(UP(nx[0]).desc)}${nx.length > 1 ? ' (a choice)' : ''}</div></div>`;
+    h += '</div>';
+  }
+  return h + '</div>';
 }
 
 // ---------------------------------------------------------------- buildings
