@@ -39,7 +39,7 @@ const URL = process.env.URL || 'http://localhost:8766/';
     const sw = G.swapFork('fork_net');
     return { a, b, flyHooks, sw, fly: !!G.S.u.fork_fly, net: !!G.S.u.fork_net, netHooks: G.hooksOf(G.mods()), c: G.S.c };
   });
-  ok('fork: only one side ' + JSON.stringify(fork), fork.a && !fork.b && fork.flyHooks === 1 && fork.sw && !fork.fly && fork.net && fork.netHooks === 9 && fork.c === 1e6 - 3e4 - 1.5e4);
+  ok('fork: only one side ' + JSON.stringify(fork), fork.a && !fork.b && fork.flyHooks === 1 && fork.sw && !fork.fly && fork.net && fork.netHooks === 6 && fork.c === 1e6 - 3e4 - 1.5e4);
   await p.click('button[data-a=upTab][data-v=tree]');
   ok('tree shows the branches', (await p.textContent('#upgrades')).includes('Carrying') && (await p.textContent('#upgrades')).includes('Your choice'));
   const vanT = await G(G => { G.S.u.fork_van = true; G.S.bag = { n: 5, v: 50 }; G.goSell(); const r = G.click(); return { van: G.S.trip.van, cargo: G.S.trip.cargo, fished: !r.busy && G.S.bag.n > 0 }; });

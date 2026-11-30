@@ -2,7 +2,7 @@
 import {
   BUILDINGS, COST_GROWTH, UPGRADES, NOTE_EFFECTS, NOTE_PASSWORDS, DAY_LEN, START_HOUR,
   PERKS, COMPANIES, ACHIEVEMENTS, CHAT, PEOPLE, FISH, BASKET_START, WALK_TIME, MONSTER, TROPHY_BONUS, BIG_BITE, FIGHT_TIME, REEL_TAP, VARIANTS, FIGHT_VARIANT_BOOST,
-} from './data.js?v=10';
+} from './data.js?v=11';
 
 export const SAVE_KEY = 'lantern-lake-save-1';
 export let S = null;
@@ -102,7 +102,7 @@ export function cps(m = mods()) { return baseCps(m) * m.time * m.buff; }
 // what one fish of a kind sells for when you catch it now
 export function fishValue(f, m = mods()) {
   let v = f.v * m.fishVal * m.clickBuff;
-  if (m.regular) v *= Math.min(3, 1 + 0.02 * S.st.trips);
+  if (m.regular) v *= Math.min(2, 1 + 0.01 * S.st.trips);
   if (m.nightFish > 1 && isNight()) v *= m.nightFish;
   return v;
 }

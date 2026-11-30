@@ -1,12 +1,12 @@
 // DOM rendering. Panels are rebuilt only when their "signature" (what is shown)
 // changes; numbers and button states update in place every frame through
 // bindings, so nothing gets replaced under the mouse.
-import * as G from './game.js?v=10';
-import { BUILDINGS, UPGRADES, PERKS, ACHIEVEMENTS, FISH, BRANCHES, TREE, VARIANTS } from './data.js?v=10';
-import { fishArt } from './fishart.js?v=10';
+import * as G from './game.js?v=11';
+import { BUILDINGS, UPGRADES, PERKS, ACHIEVEMENTS, FISH, BRANCHES, TREE, VARIANTS } from './data.js?v=11';
+import { fishArt } from './fishart.js?v=11';
 
 const fmt = G.fmt;
-export const VERSION = '10 · shiny and golden fish';
+export const VERSION = '11 · slower, steadier progress';
 export const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // ---------------------------------------------------------------- binding machinery

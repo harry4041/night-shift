@@ -3,7 +3,7 @@
 // crisp pixels. Style rules: flat colour areas in 2-3 tones (light from the upper
 // left), dark outlines around objects, no noisy speckle, warm cosy palette.
 // Purely decorative: reads the state, never changes it.
-import { DAY_LEN, START_HOUR } from './data.js?v=10';
+import { DAY_LEN, START_HOUR } from './data.js?v=11';
 
 export const W = 384, H = 168;
 export const HZ = 118;   // water line
