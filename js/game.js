@@ -1,8 +1,8 @@
 // State and rules. No DOM here, so tools/sim.mjs can run it in Node.
 import {
   BUILDINGS, COST_GROWTH, UPGRADES, NOTE_EFFECTS, NOTE_PASSWORDS, DAY_LEN, START_HOUR,
-  PERKS, COMPANIES, ACHIEVEMENTS, CHAT, PEOPLE, FISH, BASKET_START, WALK_TIME, MONSTER, TROPHY_BONUS, BIG_BITE, FIGHT_TIME, REEL_TAP, VARIANTS, FIGHT_VARIANT_BOOST,
-} from './data.js?v=12';
+  PERKS, COMPANIES, ACHIEVEMENTS, CHAT, PEOPLE, FISH, BASKET_START, WALK_TIME, MONSTER, TROPHY_BONUS, BIG_BITE, FIGHT_TIME, REEL_TAP, VARIANTS, FIGHT_VARIANT_BOOST, HAUL_EXTRA, REEL_BASE_TIME, REEL_TIME_PER_TAP,
+} from './data.js?v=13';
 
 export const SAVE_KEY = 'lantern-lake-save-1';
 export let S = null;
@@ -71,7 +71,7 @@ export function mods() {
     offline: 0.5, offlineCap: 28800, buff: 1, clickBuff: 1,
     hooks: 1, cap: BASKET_START, tier: 0, luck: 1, fishVal: 1, walk: 1, autoSell: false,
     hookMult: 1, trophy: 1, sellTime: 0, regular: false, nightFish: 1, van: false,
-    bigBite: 1, reelPow: 1, pullMult: 1, fightMult: 2, fightSize: 0, autoReel: 0, shiny: 1, golden: 1,
+    bigBite: 1, reelPow: 1, pullMult: 1, fightMult: 2, fightSize: 0, autoReel: 0, shiny: 1, golden: 1, fightTime: 1, brawl: 1,
   };
   for (const u of UPGRADES) if (S.u[u.id]) u.fx(m);
   for (const p of PERKS) { const l = S.fw.perk[p.id] | 0; if (l && p.fx) p.fx(m, l); }
@@ -135,55 +135,104 @@ function noteVariant(f, vr) {
   v[vr.id]++;
 }
 
-// ---------------------------------------------------------------- big bites (reeling mini-game)
+// ---------------------------------------------------------------- reeling: every catch is a little fight
+// A cast hooks a haul (one fish per hook, or one big-bite fish). You tap to reel it in before
+// time runs out while it pulls back. The first tap is the cast itself, so weak fish can land at once.
 export const bigBiteChance = (m = mods()) => Math.min(0.35, BIG_BITE * m.bigBite);
-function startFight(m) {
+function hookHaul(m, space) {
+  const pool = fishPool(m), tot = pool.reduce((a, p) => a + p.w, 0);
+  const haul = [];
+  for (let k = 0; k < Math.min(hooksOf(m), space); k++) {
+    let r = rng.r() * tot;
+    const f = (pool.find(p => (r -= p.w) < 0) || pool[0]).f;
+    haul.push({ id: f.id, kg: rollKg(f), vr: rollVariant(m).id });
+  }
+  return haul;
+}
+function hookBig(m) {
+  // big bites are one of the four rarest kinds that can bite, leaning rare, from the top of their size range
   const pool = fishPool(m).slice(-4);
-  // big bites are one of the four rarest kinds that can bite, leaning rare
   const ws = pool.map(p => p.w ** 0.35), tot = ws.reduce((a, w) => a + w, 0);
   let r = rng.r() * tot, i = 0;
   while (i < pool.length - 1 && (r -= ws[i]) >= 0) i++;
-  const f = pool[i].f, idx = FISH.indexOf(f);
+  const f = pool[i].f;
   const lo = m.fightSize ? 0.75 : 0.55, roll = lo + (1 - lo) * rng.r();
   let kg = f.kg[0] + (f.kg[1] - f.kg[0]) * roll;
   if (rng.r() < (m.fightSize ? 0.16 : 0.08)) kg *= 1 + 0.3 * rng.r();
-  S.fight = { id: f.id, kg, vr: rollVariant(m, FIGHT_VARIANT_BOOST).id, prog: 0.35, t: FIGHT_TIME, max: FIGHT_TIME, pull: (0.1 + 0.24 * idx / (FISH.length - 1)) * m.pullMult, taps: 0 };
-  S.st.fights++;
-  S.st.clicks++; S.st.clicksAll++;
-  return { fight: true, f };
+  return [{ id: f.id, kg, vr: rollVariant(m, FIGHT_VARIANT_BOOST).id }];
 }
-// one tap while a fish is on the line
+// how hard a haul is: the toughest fish, plus a bit for every extra fish in the net
+export function fightStats(haul, big, m = mods()) {
+  const fs = haul.map(h => FISH.find(f => f.id === h.id));
+  let need = Math.max(...fs.map(f => f.tough)) + HAUL_EXTRA * (haul.length - 1);
+  let pull = Math.max(...fs.map(f => f.pull)) * m.pullMult;
+  let time = (REEL_BASE_TIME + need * REEL_TIME_PER_TAP) * m.fightTime;
+  if (big) { need *= 2; pull *= 1.4; time *= 1.5; }
+  return { need, pull, time };
+}
+function startFight(m, big) {
+  const space = m.cap - S.bag.n;
+  const haul = big ? hookBig(m) : hookHaul(m, space);
+  const st = fightStats(haul, big, m);
+  S.fight = { haul, big, need: st.need, pull: st.pull, t: st.time, max: st.time, prog: 0, taps: 0 };
+  S.st.clicks++; S.st.clicksAll++;
+  if (big) S.st.fights++;
+  const r = reel();
+  return r.landed ? r : { hooked: true, big, n: haul.length };
+}
+// one tap while something is on the line
 export function reel() {
   const F = S.fight;
   if (!F) return { none: true };
-  F.prog = Math.min(1, F.prog + REEL_TAP * mods().reelPow);
+  F.prog = Math.min(F.need, F.prog + mods().reelPow);
   F.taps++;
-  if (F.prog >= 1) return endFight(true);
-  return { reeling: true, prog: F.prog };
+  if (F.prog >= F.need - 1e-9) return endFight(true);
+  return { reeling: true, prog: F.prog / F.need };
 }
 function fightTick(dt) {
   const F = S.fight, m = mods();
-  F.prog -= (F.pull - m.autoReel) * dt;
+  F.prog = Math.max(0, F.prog - F.pull * dt + m.autoReel * dt);
   F.t -= dt;
-  if (F.prog >= 1) endFight(true);
-  else if (F.prog <= 0 || F.t <= 0) endFight(false);
+  if (F.prog >= F.need - 1e-9) endFight(true);
+  else if (F.t <= 0) endFight(false);
 }
+// the catch goes into the basket: values, records, variants and the trophy wall all happen here
 function endFight(win) {
-  const F = S.fight, f = FISH.find(x => x.id === F.id);
+  const F = S.fight;
   S.fight = null;
-  if (!win) { events.push({ type: 'fight', win: false, f }); return { lost: true, f }; }
-  const vr = VARIANTS.find(x => x.id === F.vr) || VARIANTS[0];
-  const m = mods(), v = fishValue(f, m) * F.kg / f.mean * m.fightMult * vr.mult;
-  noteVariant(f, vr);
-  S.bag.n += 1; S.bag.v += v;
-  S.caught[f.id] = (S.caught[f.id] | 0) + 1;
-  if (FISH.indexOf(f) > S.st.bestFish) S.st.bestFish = FISH.indexOf(f);
-  S.st.fish++; S.st.fishAll++; S.st.fightsWon++; S.st.fightsWonAll++;
-  const old = S.rec[f.id];
-  const record = !old || F.kg > old.kg;
-  if (record) S.rec[f.id] = { kg: F.kg, day: S.st.daysAll + 1, village: companyName() };
-  events.push({ type: 'fight', win: true, f, kg: F.kg, v, vr, record: record && !!old, first: !old, monster: F.kg > f.kg[1] });
-  return { landed: true, f, kg: F.kg, v };
+  const fs = F.haul.map(h => FISH.find(f => f.id === h.id));
+  if (!win) { events.push({ type: F.big ? 'fight' : 'escape', win: false, f: fs.reduce((a, f) => (FISH.indexOf(f) > FISH.indexOf(a) ? f : a)), n: F.haul.length }); return { lost: true }; }
+  const m = mods();
+  let value = 0, bi = 0;
+  const vrs = [];
+  F.haul.forEach((h, k) => {
+    const f = fs[k], vr = VARIANTS.find(x => x.id === h.vr) || VARIANTS[0];
+    vrs.push(vr);
+    value += fishValue(f, m) * h.kg / f.mean * vr.mult * m.brawl * (F.big ? m.fightMult : 1);
+    noteVariant(f, vr);
+    const old = S.rec[f.id];
+    if (!old || h.kg > old.kg) {
+      S.rec[f.id] = { kg: h.kg, day: S.st.daysAll + 1, village: companyName() };
+      if (old && !F.big) newRecords.push({ f, kg: h.kg, old: old.kg, monster: h.kg > f.kg[1] });
+    }
+    if (!S.caught[f.id]) { if (!F.big) newFish.push(f); }
+    S.caught[f.id] = (S.caught[f.id] | 0) + 1;
+    if (FISH.indexOf(f) > S.st.bestFish) S.st.bestFish = FISH.indexOf(f);
+    if (vr.mult > vrs[bi].mult || (vr.mult === vrs[bi].mult && (FISH.indexOf(f) > FISH.indexOf(fs[bi]) || (f === fs[bi] && h.kg > F.haul[bi].kg)))) bi = k;
+  });
+  if (!F.big) value += m.clickPct * cps(m);
+  const n = F.haul.length;
+  S.bag.n += n; S.bag.v += value;
+  S.st.fish += n; S.st.fishAll += n;
+  const best = fs[bi], bestKg = F.haul[bi].kg, bestVar = vrs[bi];
+  S.lastCatch = { id: best.id, n, t: S.st.time };
+  if (F.big) {
+    S.st.fightsWon++; S.st.fightsWonAll++;
+    const old = S.rec[best.id];
+    events.push({ type: 'fight', win: true, f: best, kg: bestKg, v: value, vr: bestVar, record: old && old.kg === bestKg && S.caught[best.id] > 1, first: S.caught[best.id] === 1, monster: bestKg > best.kg[1] });
+  } else events.push({ type: 'catch', fish: fs, best, bestKg, bestVar, n, value });
+  if (m.autoSell && S.bag.n >= m.cap) { const v = S.bag.v * 0.9; S.bag = { n: 0, v: 0 }; pay(v, 'auto'); }
+  return { landed: true, best, bestKg, bestVar, n, value, big: F.big };
 }
 export const hooksOf = m => Math.max(1, Math.floor(m.hooks * m.hookMult));
 // average value of one cast, for display
@@ -301,41 +350,10 @@ function checkAch() {
 export const newFish = [];
 export function click() {
   const m = mods();
-  if (S.trip && !S.trip.van) return { busy: true };
   if (S.fight) return reel();
-  const space = m.cap - S.bag.n;
-  if (space <= 0) return { full: true };
-  if (rng.r() < bigBiteChance(m)) return startFight(m);
-  const pool = fishPool(m), tot = pool.reduce((a, p) => a + p.w, 0);
-  const n = Math.min(hooksOf(m), space), got = [], kgs = [], vrs = [];
-  let value = 0;
-  for (let k = 0; k < n; k++) {
-    let r = rng.r() * tot;
-    const f = (pool.find(p => (r -= p.w) < 0) || pool[0]).f;
-    const kg = rollKg(f), vr = rollVariant(m), v = fishValue(f, m) * kg / f.mean * vr.mult;
-    noteVariant(f, vr);
-    vrs.push(vr);
-    value += v;
-    const old = S.rec[f.id];
-    if (!old || kg > old.kg) {
-      S.rec[f.id] = { kg, day: S.st.daysAll + 1, village: companyName() };
-      if (old) newRecords.push({ f, kg, old: old.kg, monster: kg > f.kg[1] });
-    }
-    if (!S.caught[f.id]) newFish.push(f);
-    kgs.push(kg);
-    S.caught[f.id] = (S.caught[f.id] | 0) + 1;
-    if (FISH.indexOf(f) > S.st.bestFish) S.st.bestFish = FISH.indexOf(f);
-    got.push(f);
-  }
-  value += m.clickPct * cps(m);
-  S.bag.n += n; S.bag.v += value;
-  S.st.clicks++; S.st.clicksAll++; S.st.fish += n; S.st.fishAll += n;
-  let bi = 0;
-  got.forEach((f, i) => { if (vrs[i].mult > vrs[bi].mult || (vrs[i].mult === vrs[bi].mult && (FISH.indexOf(f) > FISH.indexOf(got[bi]) || (f === got[bi] && kgs[i] > kgs[bi])))) bi = i; });
-  const best = got[bi], bestKg = kgs[bi];
-  S.lastCatch = { id: best.id, n, t: S.st.time };
-  if (m.autoSell && S.bag.n >= m.cap) { const v = S.bag.v * 0.9; S.bag = { n: 0, v: 0 }; pay(v, 'auto'); }
-  return { fish: got, best, bestKg, bestVar: vrs[bi], value, n };
+  if (S.trip && !S.trip.van) return { busy: true };
+  if (m.cap - S.bag.n <= 0) return { full: true };
+  return startFight(m, rng.r() < bigBiteChance(m));
 }
 // walk to the fishmonger: go, sell, come back
 // with the Fishmonger's van the catch goes into the van straight away and you keep fishing

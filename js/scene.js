@@ -3,7 +3,7 @@
 // crisp pixels. Style rules: flat colour areas in 2-3 tones (light from the upper
 // left), dark outlines around objects, no noisy speckle, warm cosy palette.
 // Purely decorative: reads the state, never changes it.
-import { DAY_LEN, START_HOUR } from './data.js?v=12';
+import { DAY_LEN, START_HOUR } from './data.js?v=13';
 
 export const W = 384, H = 168;
 export const HZ = 118;   // water line
@@ -547,7 +547,7 @@ export function initScene(canvas) {
 
 export function clickFx(col = '#c9d4dc', style = '') {
   cast.t = 0.5; cast.style = style; cast.st = 0.6;
-  cast.bx = 96 + Math.random() * 120; cast.by = HZ + 8 + Math.random() * 30;
+  cast.bx = cast.fx || 96 + Math.random() * 120; cast.by = cast.fy || HZ + 8 + Math.random() * 30;
   for (let i = 0; i < 6; i++) parts.push({ x: cast.bx, y: cast.by, vx: (Math.random() - 0.5) * 16, vy: -8 - Math.random() * 8, life: 0.5, col: '#e6fbff', water: 1 });
   rings.push({ x: cast.bx + 1, y: cast.by + 2, t: 0, dur: 1, max: 14, flat: 0.3, col: '#e6fbff', a: 0.7 });
   if (style === 'net') for (let i = 0; i < 14; i++) parts.push({ x: cast.bx + (Math.random() - 0.5) * 20, y: cast.by, vx: (Math.random() - 0.5) * 30, vy: -10 - Math.random() * 14, life: 0.6, col: '#e6fbff', water: 1 });
@@ -602,12 +602,13 @@ export function drawScene(S) {
   for (const [x1, y1, x2, y2] of rods) { line(g, x1, y1, x2, y2, 'rgba(255,255,255,.55)'); R(g, x2, y2 + Math.round(Math.sin(time * 2 + x2)), 1, 2, '#e0574b'); }
   if (S.fight) {
     cast.bx = 0;
-    const fx = FIGHT_X + Math.sin(time * 1.7) * 18 + Math.sin(time * 5.3) * 4, fy = FIGHT_Y + Math.sin(time * 2.3) * 3;
+    const wild = S.fight.big ? 1 : 0.35;
+    const fx = (cast.fx || FIGHT_X) + (Math.sin(time * 1.7) * 18 + Math.sin(time * 5.3) * 4) * wild, fy = (cast.fy || FIGHT_Y) + Math.sin(time * 2.3) * 3 * wild;
     taut(g, you.tx, you.ty, fx, fy);
     if (Math.random() < 0.6) parts.push({ x: fx + (Math.random() - 0.5) * 8, y: fy, vx: (Math.random() - 0.5) * 30, vy: -10 - Math.random() * 18, life: 0.5, col: '#e6fbff', water: 1 });
     if (Math.random() < 0.08) rings.push({ x: fx, y: fy + 2, t: 0, dur: 0.9, max: 12, flat: 0.3, col: '#e6fbff', a: 0.8 });
     // now and then it leaps out of the water
-    const leap = (time % 2.6) / 2.6;
+    const leap = S.fight.big ? (time % 2.6) / 2.6 : 1;
     if (leap < 0.25) {
       const k = leap / 0.25, lx = fx + (k - 0.5) * 16, ly = fy - Math.sin(k * Math.PI) * 14;
       R(g, lx - 4, ly - 2, 9, 4, '#2b1d2a'); R(g, lx - 3, ly - 1, 7, 2, fightCol); R(g, lx + 4, ly - 3, 2, 6, '#2b1d2a');
@@ -672,6 +673,13 @@ export function poof(id, big = false) {
 }
 
 // a big bite starts: a big splash where the fish is
+// something bites: pick where the fight happens; big bites splash hard in the middle of the lake
+export function hookFx(big) {
+  cast.fx = big ? FIGHT_X : 96 + Math.random() * 120;
+  cast.fy = big ? FIGHT_Y : HZ + 8 + Math.random() * 30;
+  rings.push({ x: cast.fx, y: cast.fy + 2, t: 0, dur: 0.8, max: 10, flat: 0.3, col: '#e6fbff', a: 0.8 });
+  if (big) fightFx();
+}
 export function fightFx() {
   fightCol = '#8fb8c8';
   rings.push({ x: FIGHT_X, y: FIGHT_Y + 2, t: 0, dur: 1.2, max: 30, flat: 0.3, col: '#ffffff', a: 1 });

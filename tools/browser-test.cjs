@@ -15,13 +15,14 @@ const URL = process.env.URL || 'http://localhost:8766/';
   await p.click('button[data-a=closeModal]');
   // no surprise big bites in the ordinary checks (the random roll never goes below 3%)
   await G(G => { const r = Math.random; G.rng.r = () => 0.031 + r() * 0.969; });
-  for (let i = 0; i < 15; i++) await p.click('#scenewrap', { position: { x: 600, y: 330 } });
-  ok('casting fills the basket up to its size', await G(G => G.S.bag.n === 10 && G.S.bag.v >= 10 && G.S.st.clicks === 10 && G.S.c === 0));
+  // every cast hooks a fish that has to be reeled in: keep tapping until the basket is full
+  for (let i = 0; i < 80 && !(await G(G => G.S.bag.n >= 10)); i++) await p.click('#scenewrap', { position: { x: 600, y: 330 } });
+  ok('reeling fills the basket up to its size', await G(G => G.S.bag.n === 10 && G.S.bag.v >= 10 && !G.S.fight && G.S.c === 0));
   ok('a full basket shows the sell button pulsing', await p.isVisible('#bank .sellwrap.pulse'));
   await p.click('#bank .sell', { force: true });
   ok('selling starts the walk', await G(G => G.S.trip && G.S.trip.phase === 'go'));
   await p.click('#scenewrap', { position: { x: 600, y: 330 } });
-  ok('no fishing while at the fishmonger', await G(G => G.S.bag.n === 0 && G.S.st.clicks === 10 && G.S.trip.cargo >= 10));
+  ok('no fishing while at the fishmonger', await G(G => G.S.bag.n === 0 && !G.S.fight && G.S.trip.cargo >= 10));
   await p.waitForTimeout(8500);
   ok('walk there, sell, walk back', await G(G => !G.S.trip && G.S.bag.n === 0 && G.S.c >= 10 && G.S.st.trips === 1));
   await G(G => { G.S.c = 1e4; });
@@ -42,9 +43,24 @@ const URL = process.env.URL || 'http://localhost:8766/';
   ok('fork: only one side ' + JSON.stringify(fork), fork.a && !fork.b && fork.flyHooks === 1 && fork.sw && !fork.fly && fork.net && fork.netHooks === 6 && fork.c === 1e6 - 3e4 - 1.5e4);
   await p.click('button[data-a=upTab][data-v=tree]');
   ok('tree shows the branches', (await p.textContent('#upgrades')).includes('Carrying') && (await p.textContent('#upgrades')).includes('Your choice'));
-  const vanT = await G(G => { G.S.u.fork_van = true; G.S.bag = { n: 5, v: 50 }; G.goSell(); const r = G.click(); return { van: G.S.trip.van, cargo: G.S.trip.cargo, fished: !r.busy && G.S.bag.n > 0 }; });
+  const vanT = await G(G => { G.S.u.fork_van = true; G.S.bag = { n: 5, v: 50 }; G.goSell(); const r = G.click(); return { van: G.S.trip.van, cargo: G.S.trip.cargo, fished: !r.busy && !!(r.hooked || r.landed) }; });
   ok('van: keep fishing while it drives ' + JSON.stringify(vanT), vanT.van && vanT.cargo === 42.5 && vanT.fished);
-  await G(G => { G.S.trip = null; delete G.S.u.fork_van; for (const id of ['bait1', 'hook1', 'luckr0', 'bait2', 'hook2', 'fork_net']) delete G.S.u[id]; G.S.bag = { n: 0, v: 0 }; });
+  await G(G => { G.S.trip = null; G.S.fight = null; delete G.S.u.fork_van; for (const id of ['bait1', 'hook1', 'luckr0', 'bait2', 'hook2', 'fork_net']) delete G.S.u[id]; G.S.bag = { n: 0, v: 0 }; });
+  // ordinary fish: a pike needs several taps; leaving it alone lets it get away
+  const fishFight = await G(G => {
+    G.S.bag = { n: 0, v: 0 }; G.S.fight = null;
+    const st = G.fightStats([{ id: 'pike', kg: 5, vr: 'normal' }], false);
+    G.S.fight = { haul: [{ id: 'pike', kg: 5, vr: 'normal' }], big: false, need: st.need, pull: st.pull, t: st.time, max: st.time, prog: 0, taps: 0 };
+    let taps = 0; while (G.S.fight && taps < 50) { G.reel(); taps++; }
+    const landed = G.S.bag.n === 1;
+    G.S.fight = { haul: [{ id: 'pike', kg: 5, vr: 'normal' }], big: false, need: st.need, pull: st.pull, t: st.time, max: st.time, prog: 0, taps: 0 };
+    G.tick(st.time + 1);
+    return { need: st.need, taps, landed, escaped: !G.S.fight && G.S.bag.n === 1 };
+  });
+  ok('a pike takes several taps; ignoring it lets it escape ' + JSON.stringify(fishFight), fishFight.need === 5 && fishFight.taps === 5 && fishFight.landed && fishFight.escaped);
+  const easy = await G(G => { G.S.u.reel1 = G.S.u.reel4 = true; const m = G.mods(); const r = m.reelPow; delete G.S.u.reel1; delete G.S.u.reel4; return r; });
+  ok('reel upgrades make taps stronger', easy === 2.25);
+  await G(G => { G.S.bag = { n: 0, v: 0 }; });
   // big bites: a roll of 0 starts a fight; tapping lands it; running out of time loses it
   await G(G => { G.S.bag = { n: 0, v: 0 }; G.S.trip = null; const r = G.rng.r; let first = true; G.rng.r = () => (first ? (first = false, 0) : r()); });
   await p.click('#scenewrap', { position: { x: 600, y: 330 } });

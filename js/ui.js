@@ -1,12 +1,12 @@
 // DOM rendering. Panels are rebuilt only when their "signature" (what is shown)
 // changes; numbers and button states update in place every frame through
 // bindings, so nothing gets replaced under the mouse.
-import * as G from './game.js?v=12';
-import { BUILDINGS, UPGRADES, PERKS, ACHIEVEMENTS, FISH, BRANCHES, TREE, VARIANTS } from './data.js?v=12';
-import { fishArt } from './fishart.js?v=12';
+import * as G from './game.js?v=13';
+import { BUILDINGS, UPGRADES, PERKS, ACHIEVEMENTS, FISH, BRANCHES, TREE, VARIANTS } from './data.js?v=13';
+import { fishArt } from './fishart.js?v=13';
 
 const fmt = G.fmt;
-export const VERSION = '12 · rarer shinies';
+export const VERSION = '13 · reel in every fish';
 export const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // ---------------------------------------------------------------- binding machinery
@@ -341,19 +341,23 @@ function note() {
 export function updateReel() {
   const el = document.getElementById('reel'), F = G.S.fight;
   if (!F) { if (!el.hidden) { el.hidden = true; el.dataset.id = ''; } return; }
-  const f = FISH.find(x => x.id === F.id), idx = FISH.indexOf(f);
-  if (el.hidden || el.dataset.id !== F.id + F.max) {
-    el.dataset.id = F.id + F.max;
-    const hint = idx >= 12 ? 'Something ENORMOUS…' : idx >= 9 ? 'Something HUGE…' : idx >= 5 ? 'Something big…' : 'Something feisty…';
-    el.innerHTML = `<div class="rt">BIG BITE!</div><div class="rh">${hint} Tap fast to reel it in!</div>
+  const fs = F.haul.map(h => FISH.find(x => x.id === h.id)), top = fs.reduce((a, f) => (FISH.indexOf(f) > FISH.indexOf(a) ? f : a)), idx = FISH.indexOf(top);
+  const key = F.haul.map(h => h.id).join() + F.max;
+  if (el.hidden || el.dataset.id !== key) {
+    el.dataset.id = key;
+    const stars = '★'.repeat(Math.min(5, 1 + Math.floor(F.need / 4))) + '☆'.repeat(Math.max(0, 4 - Math.floor(F.need / 4)));
+    const hint = F.big ? (idx >= 12 ? 'Something ENORMOUS…' : idx >= 9 ? 'Something HUGE…' : idx >= 5 ? 'Something big…' : 'Something feisty…') + ' Tap fast to reel it in!'
+      : (F.haul.length > 1 ? F.haul.length + ' fish in the net · ' : '') + 'Fight ' + stars;
+    el.className = F.big ? 'big' : 'small';
+    el.innerHTML = `<div class="rt">${F.big ? 'BIG BITE!' : 'Reel it in!'}</div><div class="rh">${hint}</div>
       <div class="rbar"><i></i><span class="rfish">🐟</span></div><div class="rtime"><i></i></div>`;
     el.hidden = false;
   }
-  const p = Math.max(0, Math.min(1, F.prog));
+  const p = Math.max(0, Math.min(1, F.prog / F.need));
   el.querySelector('.rbar i').style.width = (p * 100).toFixed(1) + '%';
   el.querySelector('.rfish').style.left = (p * 100).toFixed(1) + '%';
   el.querySelector('.rtime i').style.width = (F.t / F.max * 100).toFixed(1) + '%';
-  el.classList.toggle('danger', p < 0.2 || F.t < 2.5);
+  el.classList.toggle('danger', F.t < Math.min(2.5, F.max * 0.3));
 }
 
 export function render() {
@@ -387,7 +391,7 @@ export function toast(html, cls = '') {
 export const HOW_TO = `<h2>Welcome to Lantern Lake</h2>
 <p class="note2">You have taken over the old fishing hut on a quiet mountain lake. Grow it into the cosiest village in the valley.</p>
 <ul>
-<li><b>Click the lake</b> to catch fish. They go in your basket, which only holds so many.</li>
+<li><b>Click the lake</b> to cast. When something bites, <b>keep tapping to reel it in</b> before time runs out. Small fish come in fast; big, rare ones fight hard. Your catch goes in your basket, which only holds so many.</li>
 <li>When it's full, press <b>Sell</b> (or click the fishmonger's stall): you walk over, sell your catch for coins and walk back.</li>
 <li>Upgrades give you a <b>bigger basket</b>, <b>better bait</b> for rarer fish, <b>nets</b> to catch more at once, <b>boots</b> to walk faster and <b>better prices</b>.</li>
 <li>Every fish has a size. Your biggest of each kind goes on the <b>Trophy wall</b>, and every trophy makes all your fish worth more.</li>

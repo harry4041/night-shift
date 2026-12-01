@@ -320,3 +320,9 @@ main { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(340px, 1.
 @keyframes glint { 50% { filter: drop-shadow(0 0 6px #9fe8ff) brightness(1.15); } }
 @keyframes glintg { 50% { filter: drop-shadow(0 0 7px #ffd24a) brightness(1.15); } }
 .plaque.missing:not(.empty) .mount img { opacity: .8; }
+
+#reel.small { top: auto; bottom: 6%; width: min(240px, 46%); padding: 4px 8px 6px; animation: reelin .15s ease-out; }
+#reel.small .rt { font-size: clamp(12px, 1.4vw, 17px); animation: none; }
+#reel.small .rh { font-size: clamp(9px, .85vw, 11px); margin-bottom: 3px; }
+#reel.small .rbar { height: 12px; }
+#reel.small .rfish { font-size: 14px; }

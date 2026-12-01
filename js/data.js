@@ -27,20 +27,20 @@ export const BUILDINGS = [
 // v: coins each, w: how often it bites, tier: which bait it needs.
 // Rarer fish (higher index) get more likely with Patience upgrades.
 export const FISH = [
-  { id: 'minnow', name: 'Minnow', v: 1, w: 100, tier: 0, col: '#c9d4dc', kg: [0.02, 0.08], shape: 2.4 },
-  { id: 'perch', name: 'Perch', v: 2, w: 45, tier: 0, col: '#9fd05a', kg: [0.2, 1.5], shape: 2.1 },
-  { id: 'roach', name: 'Roach', v: 4, w: 30, tier: 1, col: '#e8b0a0', kg: [0.2, 1.2], shape: 2.3 },
-  { id: 'trout', name: 'Trout', v: 7, w: 14, tier: 1, col: '#f2a8c8', kg: [0.5, 4], shape: 2.6 },
-  { id: 'carp', name: 'Carp', v: 12, w: 7, tier: 2, col: '#e0b050', kg: [2, 20], shape: 2.0 },
-  { id: 'pike', name: 'Pike', v: 20, w: 3.5, tier: 2, col: '#7fbf6a', kg: [2, 15], shape: 3.4 },
-  { id: 'eel', name: 'Eel', v: 35, w: 1.8, tier: 3, col: '#8a8f6a', kg: [0.5, 4], shape: 5.0 },
-  { id: 'salmon', name: 'Salmon', v: 60, w: 0.9, tier: 3, col: '#ff9a7a', kg: [3, 20], shape: 2.8 },
-  { id: 'char', name: 'Arctic char', v: 100, w: 0.45, tier: 4, col: '#ff7a5a', kg: [1, 8], shape: 2.6 },
-  { id: 'sturgeon', name: 'Sturgeon', v: 170, w: 0.22, tier: 4, col: '#b0b8c8', kg: [20, 150], shape: 3.6 },
-  { id: 'gtrout', name: 'Golden trout', v: 300, w: 0.09, tier: 5, col: '#ffd24a', kg: [0.5, 5], shape: 2.6 },
-  { id: 'ghost', name: 'Ghost carp', v: 500, w: 0.035, tier: 5, col: '#e8f4ff', kg: [5, 30], shape: 2.0 },
-  { id: 'whiskers', name: 'Old Whiskers', v: 1000, w: 0.012, tier: 6, col: '#c9a070', kg: [40, 120], shape: 2.6, legend: true },
-  { id: 'serpent', name: 'The Lake Serpent', v: 2500, w: 0.004, tier: 6, col: '#5fd0b0', kg: [200, 900], shape: 5.5, legend: true },
+  { id: 'minnow', name: 'Minnow', v: 1, w: 100, tier: 0, col: '#c9d4dc', kg: [0.02, 0.08], shape: 2.4, tough: 1, pull: 0.2 },
+  { id: 'perch', name: 'Perch', v: 2, w: 45, tier: 0, col: '#9fd05a', kg: [0.2, 1.5], shape: 2.1, tough: 2, pull: 0.4 },
+  { id: 'roach', name: 'Roach', v: 4, w: 30, tier: 1, col: '#e8b0a0', kg: [0.2, 1.2], shape: 2.3, tough: 2, pull: 0.5 },
+  { id: 'trout', name: 'Trout', v: 7, w: 14, tier: 1, col: '#f2a8c8', kg: [0.5, 4], shape: 2.6, tough: 3, pull: 0.7 },
+  { id: 'carp', name: 'Carp', v: 12, w: 7, tier: 2, col: '#e0b050', kg: [2, 20], shape: 2.0, tough: 4, pull: 0.9 },
+  { id: 'pike', name: 'Pike', v: 20, w: 3.5, tier: 2, col: '#7fbf6a', kg: [2, 15], shape: 3.4, tough: 5, pull: 1.2 },
+  { id: 'eel', name: 'Eel', v: 35, w: 1.8, tier: 3, col: '#8a8f6a', kg: [0.5, 4], shape: 5.0, tough: 6, pull: 1.4 },
+  { id: 'salmon', name: 'Salmon', v: 60, w: 0.9, tier: 3, col: '#ff9a7a', kg: [3, 20], shape: 2.8, tough: 7, pull: 1.7 },
+  { id: 'char', name: 'Arctic char', v: 100, w: 0.45, tier: 4, col: '#ff7a5a', kg: [1, 8], shape: 2.6, tough: 8, pull: 1.9 },
+  { id: 'sturgeon', name: 'Sturgeon', v: 170, w: 0.22, tier: 4, col: '#b0b8c8', kg: [20, 150], shape: 3.6, tough: 10, pull: 2.3 },
+  { id: 'gtrout', name: 'Golden trout', v: 300, w: 0.09, tier: 5, col: '#ffd24a', kg: [0.5, 5], shape: 2.6, tough: 11, pull: 2.5 },
+  { id: 'ghost', name: 'Ghost carp', v: 500, w: 0.035, tier: 5, col: '#e8f4ff', kg: [5, 30], shape: 2.0, tough: 12, pull: 2.7 },
+  { id: 'whiskers', name: 'Old Whiskers', v: 1000, w: 0.012, tier: 6, col: '#c9a070', kg: [40, 120], shape: 2.6, legend: true, tough: 15, pull: 3.1 },
+  { id: 'serpent', name: 'The Lake Serpent', v: 2500, w: 0.004, tier: 6, col: '#5fd0b0', kg: [200, 900], shape: 5.5, legend: true, tough: 19, pull: 3.7 },
 ];
 export const BASKET_START = 10;
 // variants: any fish can come up shiny or golden; worth more, collected on the trophy wall
@@ -50,8 +50,11 @@ export const VARIANTS = [
   { id: 'golden', name: 'Golden', icon: '👑', mult: 25, chance: 1 / 25000, col: '#ffd24a' },
 ];
 export const FIGHT_VARIANT_BOOST = 3; // big bites are 3x as likely to be shiny or golden
-// big bites: chance per cast before upgrades, time to land it, and how far one tap reels
+// every catch is reeled in: a fish needs `tough` taps and drags back `pull` taps a second.
+// A haul of several fish needs +HAUL_EXTRA taps per extra fish. Time to land = REEL_BASE_TIME + need x REEL_TIME_PER_TAP.
+// Big bites (BIG_BITE per cast) are twice as tough, pull x1.4, get x1.5 time and are worth x2.
 export const BIG_BITE = 0.03, FIGHT_TIME = 10, REEL_TAP = 0.09;
+export const HAUL_EXTRA = 0.5, REEL_BASE_TIME = 3, REEL_TIME_PER_TAP = 0.6;
 // sizes: kg = min + (max-min)·r² (big ones are rare), 2% chance of a monster (+30%).
 // A fish's price scales with its weight against the average one, so the average is unchanged.
 export const MONSTER = 0.02;
@@ -159,16 +162,18 @@ const TREE_DEF = {
     N('cmac7', "Angler's instinct VIII", '✨', 'Every cast also catches 1% of your coins per second in extra value.', 5e18, instinct, null, '', ''),
   ],
   reel: [
-    N('reel1', 'Sturdy reel', '🎣', 'Big bites happen ×2 as often.', 300, m => { m.bigBite *= 2; }, S => S.st.fights >= 1, 'Have a big bite', 'Click, whirr, click.'),
-    N('reel2', 'Strong line', '🧶', 'Every tap reels ×1.5 as far.', 2e3, m => { m.reelPow *= 1.5; }, null, '', 'Won\'t snap. Probably.'),
+    N('reel1', 'Smooth reel', '🎣', 'Every tap reels ×1.5 as far.', 120, m => { m.reelPow *= 1.5; }, S => S.st.fishAll >= 5, 'Catch 5 fish', 'Click, whirr, click.'),
+    N('reel2', 'Strong line', '🧶', 'Fish pull 25% weaker.', 1.5e3, m => { m.pullMult *= 0.75; }, null, '', 'Won\'t snap. Probably.'),
     N('reel3', 'Lucky float', '🔴', 'Big bites happen ×2 as often.', 2e4, m => { m.bigBite *= 2; }, null, '', 'Red and white, bobbing bright.'),
-    [N('fork_gentle', 'Gentle drag', '🪶', 'Hooked fish pull 40% weaker: easier fights.', 1e5, m => { m.pullMult *= 0.6; }, null, '', 'Let them tire themselves out.'),
-     N('fork_brawl', 'Brawler', '💪', 'Fish pull 30% harder, but landed fish are worth ×2 more.', 1e5, m => { m.pullMult *= 1.3; m.fightMult *= 2; }, null, '', 'You versus the lake.')],
-    N('reel4', 'Bell on the rod', '🔔', 'Big bites happen ×1.5 as often.', 5e5, m => { m.bigBite *= 1.5; }, null, '', 'Ding ding!'),
-    N('reel5', 'Fighting chair', '🪑', 'Every tap reels ×1.5 as far.', 5e6, m => { m.reelPow *= 1.5; }, null, '', 'Strapped in for the big one.'),
+    [N('fork_gentle', 'Gentle drag', '🪶', 'Fish pull 40% weaker: easier fights.', 1e5, m => { m.pullMult *= 0.6; }, null, '', 'Let them tire themselves out.'),
+     N('fork_brawl', 'Brawler', '💪', 'Fish pull 30% harder, but every fish you reel in is worth ×1.5.', 1e5, m => { m.pullMult *= 1.3; m.fightMult *= 2; m.brawl = 1.5; }, null, '', 'You versus the lake.')],
+    N('reel4', 'Fighting chair', '🪑', 'Every tap reels ×1.5 as far.', 5e5, m => { m.reelPow *= 1.5; }, null, '', 'Strapped in for the big one.'),
+    N('reel5', 'Auto-reel', '⚙️', 'The reel winds itself in: 1.5 taps a second on its own.', 5e6, m => { m.autoReel += 1.5; }, null, '', 'Clockwork and patience.'),
+    N('reel9', 'Patient hands', '🤲', 'You have ×1.5 as long to land each fish.', 2e7, m => { m.fightTime *= 1.5; }, null, '', 'No rush.'),
     N('reel6', 'Sixth sense', '👁️', 'Big bites happen ×2 as often.', 5e8, m => { m.bigBite *= 2; }, null, '', 'You just know.'),
-    N('reel7', 'Trophy net', '🥅', 'Landed fish are even bigger, and monsters ×2 as likely.', 1e10, m => { m.fightSize = 1; }, null, '', 'Room for a whale.'),
-    N('reel8', 'Auto-reel', '⚙️', 'The reel winds itself in slowly during fights.', 1e12, m => { m.autoReel = 0.12; }, null, '', 'Clockwork and patience.'),
+    N('reel10', 'Braided line', '🪢', 'Every tap reels ×2 as far.', 3e9, m => { m.reelPow *= 2; }, null, '', 'Three strands, no breaks.'),
+    N('reel7', 'Trophy net', '🥅', 'Big-bite fish are even bigger, and monsters ×2 as likely.', 1e10, m => { m.fightSize = 1; }, null, '', 'Room for a whale.'),
+    N('reel8', 'Clockwork reel', '🕰️', 'The reel winds itself in 4 more taps a second.', 1e12, m => { m.autoReel += 4; }, null, '', 'Tick, tick, fish.'),
   ],
   shine: [
     N('shine1', 'Magpie eye', '👀', 'Shiny fish turn up ×1.5 as often.', 5e3, m => { m.shiny *= 1.5; }, S => S.st.fishAll >= 100, 'Catch 100 fish', 'Ooh, sparkly.'),

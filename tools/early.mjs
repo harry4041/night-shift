@@ -1,8 +1,8 @@
 // How fast does an ACTIVE player get strong? Clicks the lake N times a second the whole time,
 // sells when full, buys the best value thing each second (same policy as sim.mjs).
 // node tools/early.mjs [minutes=30] [clicksPerSecond=5]
-import * as G from '../js/game.js?v=0';
-import { BUILDINGS, UPGRADES } from '../js/data.js?v=0';
+import * as G from '../js/game.js';
+import { BUILDINGS, UPGRADES } from '../js/data.js';
 const mins = +(process.argv[2] || 30), cps = +(process.argv[3] || 5);
 let seed = 11; G.rng.r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 G.setState(G.fresh());
